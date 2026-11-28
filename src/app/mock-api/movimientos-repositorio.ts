@@ -18,11 +18,19 @@ export interface ResultadoRepositorio {
   readonly total: number;
 }
 
+const MAX_CONSULTAS_MEMORIZADAS = 4;
+const coincidenciasPorConjunto = new WeakMap<
+  readonly Movimiento[],
+  Map<string, readonly Movimiento[]>
+>();
+
 let promesaMovimientos: Promise<readonly Movimiento[]> | null = null;
 
 /** Carga diferida y memorizada de los 50.000 movimientos (R12.1). */
 export function obtenerMovimientos(): Promise<readonly Movimiento[]> {
-  promesaMovimientos ??= import('./generador/generar-movimientos').then((m) => m.generarMovimientos());
+  promesaMovimientos ??= import('./generador/generar-movimientos').then((m) =>
+    m.generarMovimientos(),
+  );
   return promesaMovimientos;
 }
 
@@ -47,23 +55,45 @@ export function decodificarCursor(cursor: string): number | null {
   }
 }
 
-/** Filtra, ordena (fecha desc, id desc) y pagina. Pura. */
+/** Filtra, ordena y pagina sin mutar el conjunto; conserva cuatro consultas recientes por dataset. */
 export function consultar(
   todos: readonly Movimiento[],
   criterios: CriteriosConsulta,
 ): ResultadoRepositorio {
   const texto = criterios.texto?.toLowerCase() ?? null;
-  const coincidentes = todos.filter((m) => {
-    const dia = m.fecha.slice(0, 10);
-    if (dia < criterios.desde || dia > criterios.hasta) return false;
-    if (texto) {
-      return m.referencia.toLowerCase().includes(texto) || m.descripcion.toLowerCase().includes(texto);
+  const clave = JSON.stringify([criterios.desde, criterios.hasta, texto]);
+  let consultas = coincidenciasPorConjunto.get(todos);
+  if (consultas === undefined) {
+    consultas = new Map<string, readonly Movimiento[]>();
+    coincidenciasPorConjunto.set(todos, consultas);
+  }
+
+  let coincidentes = consultas.get(clave);
+  if (coincidentes !== undefined) {
+    consultas.delete(clave);
+    consultas.set(clave, coincidentes);
+  }
+  if (coincidentes === undefined) {
+    const ordenadas = todos
+      .filter((m) => {
+        const dia = m.fecha.slice(0, 10);
+        if (dia < criterios.desde || dia > criterios.hasta) return false;
+        if (texto === null) return true;
+        return (
+          m.referencia.toLowerCase().includes(texto) || m.descripcion.toLowerCase().includes(texto)
+        );
+      })
+      .sort((a, b) =>
+        a.fecha === b.fecha ? (a.id < b.id ? 1 : a.id > b.id ? -1 : 0) : a.fecha < b.fecha ? 1 : -1,
+      );
+    coincidentes = ordenadas;
+    consultas.set(clave, coincidentes);
+    if (consultas.size > MAX_CONSULTAS_MEMORIZADAS) {
+      const claveMasAntigua = consultas.keys().next().value;
+      if (claveMasAntigua !== undefined) consultas.delete(claveMasAntigua);
     }
-    return true;
-  });
-  coincidentes.sort((a, b) =>
-    a.fecha === b.fecha ? (a.id < b.id ? 1 : a.id > b.id ? -1 : 0) : a.fecha < b.fecha ? 1 : -1,
-  );
+  }
+
   const pagina = (criterios.cursor ? decodificarCursor(criterios.cursor) : null) ?? 1;
   const inicio = (pagina - 1) * criterios.limite;
   const fin = pagina * criterios.limite;

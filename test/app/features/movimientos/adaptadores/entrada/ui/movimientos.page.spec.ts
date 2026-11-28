@@ -8,7 +8,10 @@ import {
 } from '@testing/fixtures/movimientos.fixture';
 import { CUENTA_ACTIVA_ID } from '@app/core/config/cuenta-activa';
 import { MovimientosGateway } from '@app/features/movimientos/application/puertos/salida/movimientos.gateway';
-import { DetalleError, ErrorConsultaMovimientos } from '@app/features/movimientos/domain/errores-consulta';
+import {
+  DetalleError,
+  ErrorConsultaMovimientos,
+} from '@app/features/movimientos/domain/errores-consulta';
 import { MovimientosPage } from '@app/features/movimientos/adaptadores/entrada/ui/movimientos.page';
 
 const VACIO = 'No se encontraron movimientos para el rango consultado';
@@ -78,16 +81,44 @@ describe('MovimientosPage', () => {
     expect(texto()).not.toContain('Consultando movimientos');
   });
 
+  it('busca por texto tras el debounce y presenta el total de coincidencias', () => {
+    vi.useFakeTimers();
+    crear();
+    const campo = el.querySelector('#buscar-movimientos') as HTMLInputElement;
+
+    campo.value = 'RC';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(gateway.consultas).toHaveLength(1);
+
+    campo.value = 'RC-448120';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(349);
+    expect(gateway.consultas).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(gateway.consultas[1].texto).toBe('RC-448120');
+
+    gateway.responder(crearPagina({ movimientos: [MOVIMIENTOS_EJEMPLO[0]], totalAproximado: 1 }));
+    render();
+    expect(texto()).toContain('Coincidencias aproximadas para «RC-448120»: 1');
+    expect(filas()).toHaveLength(1);
+  });
+
   it('(b) con más páginas indica que la lista está incompleta', () => {
     crear();
     gateway.responder(
-      crearPagina({ movimientos: crearMovimientos(100), siguienteCursor: 'eyJwIjoxfQ', totalAproximado: 50000 }),
+      crearPagina({
+        movimientos: crearMovimientos(100),
+        siguienteCursor: 'eyJwIjoxfQ',
+        totalAproximado: 50000,
+      }),
     );
     render();
-    expect(filas()).toHaveLength(100);
-    expect(texto()).toContain('Se muestran 100 de aproximadamente 50000');
-    expect(texto()).toContain('La lista está incompleta');
-    expect(texto()).toContain('Puede volver a consultar');
+    expect(filas()).toHaveLength(25);
+    expect(texto()).toContain('Se cargaron 100 de aproximadamente 50000');
+    expect(texto()).toContain('Desplácese por la lista para cargar el resto');
+    expect(texto()).toContain('Desplácese por la lista para cargar el resto');
     expect(boton()!.textContent).toContain('Volver a consultar');
     expect(texto()).not.toContain('La lista está completa');
   });
@@ -158,7 +189,9 @@ describe('MovimientosPage', () => {
 
   it('(h) consolidación con 0 filas muestra el aviso y no el mensaje vacío', () => {
     crear();
-    gateway.responder(crearPagina({ movimientos: [], totalAproximado: 0, consolidacionEnCurso: true }));
+    gateway.responder(
+      crearPagina({ movimientos: [], totalAproximado: 0, consolidacionEnCurso: true }),
+    );
     render();
     expect(texto()).toContain('cierre contable está en curso');
     expect(texto()).toContain('La lista puede estar incompleta');
@@ -234,7 +267,9 @@ describe('MovimientosPage', () => {
     const h1 = el.querySelector('h1')!;
     const estado = el.querySelector('[role="status"]')!;
     expect(h1.compareDocumentPosition(estado) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(estado.compareDocumentPosition(boton()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      estado.compareDocumentPosition(boton()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('hay una sola región live y las alertas dentro de ella no anidan roles', () => {

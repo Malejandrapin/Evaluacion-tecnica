@@ -13,7 +13,14 @@ export const RANGO_CONSULTADO = 'Del 1 al 20 de noviembre de 2026';
 
 @Component({
   selector: 'app-movimientos-page',
-  imports: [CabeceraCuenta, EstadoCarga, EstadoVacio, PanelError, AvisoConsolidacion, TablaMovimientos],
+  imports: [
+    CabeceraCuenta,
+    EstadoCarga,
+    EstadoVacio,
+    PanelError,
+    AvisoConsolidacion,
+    TablaMovimientos,
+  ],
   providers: [MovimientosStore],
   templateUrl: './movimientos.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,5 +34,10 @@ export class MovimientosPage implements OnInit {
 
   ngOnInit(): void {
     this.store.iniciar(this.cuentaId() || CUENTA_ACTIVA_ID);
+  }
+
+  protected alCambiarBusqueda(evento: Event): void {
+    const elemento = evento.target;
+    if (elemento instanceof HTMLInputElement) this.store.buscar(elemento.value);
   }
 }

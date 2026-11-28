@@ -20,6 +20,7 @@ Abre `http://localhost:4200/`. La raíz redirige a `/cuentas/CC-0001-4471/movimi
 
 ```bash
 npm test
+npm run coverage
 npm run build
 ```
 
@@ -29,7 +30,9 @@ npm run build
 npm test -- --include ../test/app/app.spec.ts
 ```
 
-La verificación actual pasa con **33 archivos y 290 pruebas**. No hay lint configurado ni dependencias añadidas.
+`npm run coverage` ejecuta las mismas pruebas con cobertura V8 y genera el informe en `coverage/`.
+
+La verificación actual pasa con **34 archivos y 296 pruebas**. No hay lint configurado; `axe-core` es una dependencia de desarrollo añadida para la auditoría automática de accesibilidad.
 
 ## API simulada
 
@@ -102,9 +105,13 @@ Parámetros implementados:
 - `desde` y `hasta` obligatorios y válidos, con un máximo de 31 días entre ambos;
 - `texto` opcional, vacío o con un mínimo de tres caracteres;
 - `cursor` opaco en base64url;
-- `limite` entre 1 y 500, con valor predeterminado 100.
+- `limite` entre 1 y 500, con valor predeterminado contractual 100. La pantalla solicita 500 por lote.
 
 La consulta filtra por rango inclusivo, busca sin distinguir mayúsculas en referencia y descripción, ordena por fecha e ID descendentes y devuelve `siguienteCursor`, `totalAproximado` y `consolidacionEnCurso`.
+
+La pantalla Movimientos obtiene primero 500 filas y solicita el siguiente cursor al acercarse al final de la región desplazable, con un intervalo mínimo de 125 ms entre lotes (máximo de 8 solicitudes/s). No presenta controles de paginación. La tabla virtualiza el DOM: conserva únicamente las filas visibles y un margen, mientras el store anexa los lotes ya descargados. Al recorrer la lista se pueden cargar los 50.000 registros.
+
+La búsqueda por referencia o descripción exige tres caracteres y espera 350 ms desde la última tecla. RxJS `switchMap` cancela la consulta anterior en cuanto cambia el término; no se reintenta automáticamente un `429`. Se muestra el total contractual como aproximado y se explica cuántas filas se han cargado; el contador se actualiza con la consulta activa.
 
 El escenario `fallo-transitorio` falla únicamente el primer GET realizado bajo ese escenario. Las solicitudes normales anteriores no contaminan ese control.
 
@@ -190,18 +197,30 @@ Se activan con `?escenario=<nombre>`. Un valor ausente o desconocido equivale a 
 
 Ejemplo: `http://localhost:4200/?escenario=vacio`.
 
+## Parte 3: rendimiento y búsqueda
+
+- La carga inicial es un único lote de 500; no se descarga una respuesta de 50.000 elementos de una vez.
+- El desplazamiento carga cursores automáticamente y respeta el máximo de 500 por petición.
+- La virtualización limita el número de filas en el DOM independientemente del número de movimientos descargados.
+- El debounce evita una petición por tecla y `switchMap` evita que respuestas tardías reemplacen la búsqueda más reciente.
+- Al recibir `429`, se respeta `Retry-After`, se bloquean nuevas solicitudes automáticas y se ofrece un reintento manual cuando termina la espera.
+- El contador indica coincidencias aproximadas y la lista indica cuántas filas se han cargado hasta terminar el cursor.
+
+El análisis del incidente está en [INCIDENTE.md](./INCIDENTE.md), el registro de riesgos en [RIESGOS.md](./RIESGOS.md) y la guía para la siguiente pantalla en [GUIA-EXTENSION.md](./GUIA-EXTENSION.md).
+
 ## Estados de la pantalla
 
-La pantalla conserva los textos contractuales y comunica qué ocurre, la completitud y la acción disponible:
+La pantalla comunica qué ocurre, el conteo y la acción disponible:
 
 - carga: pide esperar, indica que la consulta no terminó y que aún no hay datos;
-- éxito completo: confirma que la lista está completa y ofrece `Volver a consultar`;
-- éxito paginado: informa que la lista está incompleta y ofrece actualizar los resultados disponibles;
+- éxito con más cursores: indica cuántas filas se cargaron y que el desplazamiento carga el resto;
+- éxito completo: confirma que se agotó el cursor y ofrece `Volver a consultar`;
 - vacío: confirma que la consulta terminó sin resultados y ofrece `Volver a consultar`;
 - consolidación: advierte que la lista puede estar incompleta, pide volver después de las 00:30 y ofrece la acción;
-- error: conserva las acciones específicas de volver al portal, esperar, contactar o reintentar.
+- error: conserva las acciones específicas de volver al portal, esperar, contactar o reintentar;
+- error al cargar otro lote: conserva las filas disponibles, respeta `Retry-After` y permite reintentar.
 
-`Volver a consultar` ejecuta `MovimientosStore.reintentar()` y repite la última consulta. No se presenta como “Cargar más” porque no combina páginas.
+`Volver a consultar` ejecuta `MovimientosStore.reintentar()` con los filtros actuales. La carga incremental no tiene botón de paginación; solo se ofrece un botón de recuperación si falla la petición de un lote.
 
 ## Generación de movimientos
 
@@ -242,25 +261,28 @@ test/
 
 Las pruebas importan producción mediante `@app/*` y los helpers de `test/fixtures/` mediante `@testing/*`; todo el código de prueba queda fuera de `src/`.
 
-TypeScript usa `strict: true`. El código no usa `any`, almacenamiento persistente del navegador, `innerHTML`, `eval` ni dependencias nuevas.
+TypeScript usa `strict: true`. El código no usa `any`, almacenamiento persistente del navegador, `innerHTML` ni `eval`. No se añadieron dependencias de ejecución; `axe-core` es una dependencia de desarrollo para la revisión automática de accesibilidad en pruebas.
 
 ## Limitaciones vigentes
 
-- La pantalla Movimientos usa un rango fijo y muestra la primera página; la búsqueda y la paginación visibles están fuera de la parte actual.
-- La pantalla usa un rango fijo del 1 al 20 de noviembre de 2026 y muestra la primera página; no hay búsqueda ni paginación visible.
+- La pantalla Movimientos usa un rango fijo del 1 al 20 de noviembre de 2026. La búsqueda y virtualización están implementadas; el mock no representa la latencia ni la variabilidad de una API real.
 - `saldoPosterior` forma parte del modelo, pero no se muestra en la tabla.
 - El mock no ejercita red, TLS, cabeceras de un servidor real ni una cookie `HttpOnly` real.
-- Las pruebas del formulario comprueban etiquetas, asociaciones de ayuda/error, foco de validación y estados. Se hizo un smoke test del alta en el navegador integrado (Chromium), pero no se ejecutó axe ni pruebas manuales en Chrome, Edge y Firefox.
+- Falta comprobar los umbrales de 2 s, INP ≤ 200 ms y memoria < 300 MB en un portátil de referencia. El DOM virtualizado se prueba con 50.000 filas; esto no sustituye una medición en hardware real.
+- axe se ejecuta en jsdom con `color-contrast` desactivado porque jsdom no implementa canvas; el contraste está documentado en `src/styles.css`. Faltan pruebas manuales con lectores de pantalla y en Chrome, Edge y Firefox.
 
 ## Verificación final
 
 | Comprobación | Resultado |
 |---|---|
-| `npm test` | Código 0: 33 archivos y 290 pruebas. |
-| `npm run build` | Código 0; Angular advierte que el tamaño sin comprimir supera por 8,85 kB el presupuesto interno de 260 kB. |
-| Paquete inicial | JavaScript: 262,58 kB sin comprimir y 71,67 kB estimados en transferencia; inscripción diferida: 14,16 kB estimados. |
+| `npm test` | Código 0: 34 archivos y 296 pruebas. Incluye revisión automática axe de WCAG 2.1/2.2 A-AA, debounce, cancelación, cursores y virtualización. |
+| `npm run build` | Código 0. Advertencia: el paquete inicial sin comprimir supera por 17,86 kB el warning interno de 260 kB. |
+| Paquete inicial | JavaScript principal: 270,21 kB sin comprimir; transferencia inicial estimada total: 75,38 kB. Inscripción diferida: 14,13 kB estimados. |
+| Rendimiento local en navegador | `npm start`, Chromium compartido, 1280×800: primera vista/lote en 1.379 ms; 50.000 filas cargadas en 13.575 ms al forzar el desplazamiento; heap Chrome 71 MB; 17 filas de datos y 281 nodos DOM; no se registraron tareas largas. La prueba no equivale al portátil objetivo de 4 núcleos/8 GB. |
+| Búsqueda en navegador | `RC-448120`: 1 coincidencia correcta; 932 ms hasta ver el resultado, incluido debounce de 350 ms. No es una medición de INP. |
+| 50.000 filas | Prueba automatizada: el componente crea 50.000 movimientos y conserva 24 filas visibles en el DOM inicial; al desplazarse, la ventana sigue acotada. |
 | Dependencias | Sin cambios. |
 | Persistencia del navegador | Ninguna. |
 | TypeScript | Estricto, sin `any`. |
 
-El presupuesto Angular sigue en 260 kB para advertencia y 300 kB para error sobre el tamaño inicial sin comprimir. El paquete JavaScript inicial estimado en transferencia (71,67 kB) queda bajo el requisito de 200 kB comprimidos.
+El presupuesto Angular sigue en 260 kB para advertencia y 300 kB para error sobre el tamaño inicial sin comprimir. La estimación de transferencia (75,38 kB) queda bajo el requisito de 200 kB comprimidos; el límite no se ha verificado con un perfil de compresión de producción independiente.

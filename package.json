@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test --no-watch"
+    "test": "ng test --no-watch",
+    "coverage": "ng test --no-watch --coverage"
   },
   "private": true,
   "packageManager": "npm@12.0.2",
@@ -24,6 +25,8 @@
     "@angular/build": "^22.1.1",
     "@angular/cli": "^22.1.1",
     "@angular/compiler-cli": "^22.1.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "axe-core": "^4.14.1",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",

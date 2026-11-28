@@ -7,16 +7,18 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
 | S-02 | Los datos simulados pueden convivir únicamente en memoria durante la sesión de la página. | La lista de requisitos no pide persistir beneficiarios ni sesiones entre recargas; además, evita afirmar una seguridad que el navegador no puede ofrecer. | Añadiríamos persistencia real y acordaríamos la política de cifrado, caducidad y limpieza. |
 | S-03 | Angular 22 estaba disponible y era la tecnología esperada por el proyecto generado. | Ya estaba configurado en `package.json` y el reto solicita una aplicación Angular. | Actualizar o migraríamos el proyecto a la versión que imponga el evaluador, verificando APIs y pruebas. |
 | S-04 | La cuenta activa es `CC-0001-4471` y el rango visible es del 1 al 20 de noviembre de 2026. | Es el dato indicado en el README y coincide con los valores por defecto de la consulta. | Cambiaríamos la configuración inicial y añadiríamos selección de cuenta/rango si el enunciado lo exigiera. |
-| S-05 | “200 kB” del paquete se interpreta como JavaScript inicial transferido y no como el tamaño de todos los recursos sin comprimir. | El build produce 71,67 kB de JavaScript inicial estimados transferidos, aunque el total inicial sin comprimir es 268,85 kB y supera el warning de 260 kB. | Ajustaríamos visualización, caché o carga diferida hasta cumplir la métrica exacta que evaluara el reto. |
+| S-05 | “200 kB” del paquete se interpreta como JavaScript inicial transferido y no como el tamaño de todos los recursos sin comprimir. | El build produce 75,38 kB iniciales estimados en transferencia; el total inicial sin comprimir es 277,86 kB y supera el warning interno de 260 kB. | Ajustaríamos visualización, caché o carga diferida hasta cumplir la métrica exacta que evaluara el reto. |
 | S-06 | El escenario se activa mediante `?escenario=<nombre>` y no requiere una pantalla administrativa. | Es la forma documentada en el README y permite probar casos sin ampliar la interfaz. | Crearíamos una UI de selección o una fuente de configuración externa según el contrato acordado. |
 | S-07 | Las fechas del mock se controlan con el reloj de la máquina durante las pruebas, pero se pueden interceptar con `Date` falso. | Permite probar vencimiento e idempotencia sin esperas reales de horas. | Usaríamos un reloj inyectado o pruebas temporales coordinadas con el entorno. |
 | S-08 | La URL del portal para reautenticación es `/`, porque el reto no proporciona una URL de producción. | El cliente requiere una navegación completa al detectar `401 SESION_VENCIDA`; el valor actual es un placeholder local. | Configuraríamos la URL oficial por ambiente sin almacenar ni transportar credenciales desde la SPA. |
 
 ## Decisiones
 
+Las decisiones D-01 a D-34 registran lo que se eligió durante el desarrollo. La mayoría se implementó; D-22 y D-32 son decisiones explícitas de no implementar algo y están marcadas como tales. D-17 describe la primera versión de la vista y su alcance se actualizó después con D-29 y D-30. La sección final distingue las decisiones aplicadas de lo que quedó pendiente o fuera del alcance.
+
 ### D-01 Elegir Angular como tecnología base
 - **Tema:** stack
-- **Contexto:** El proyecto debía mostrar movimientos en una interfaz web y ya tenía una base Angular.
+- **Contexto:** El proyecto debía mostrar movimientos en una interfaz web y ya tenía una base Angular. Además, Angular es parte de las herramientas que uso en el día a día en mi trabajo actual, por lo que podía aprovechar esa experiencia y concentrar el tiempo en resolver el reto.
 - **Alternativas consideradas:**
   - Angular: integración directa con el proyecto, DI, Router, HttpClient y Signals; exige conocer su estructura de módulos/componentes.
   - React: podría ser más ligero y flexible, pero habría que migrar toda la base y configurar enrutamiento y HTTP de otra forma.
@@ -26,15 +28,16 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
 - **Consecuencias y trade-offs:** Gano coherencia y una base compilable; acepto más configuración y un paquete mayor que una solución mínima sin framework.
 - **Dónde se ve:** [package.json](./package.json), [angular.json](./angular.json) y [src/app/app.config.ts](./src/app/app.config.ts).
 
-### D-02 Organizar el frontend con arquitectura hexagonal por feature
+### D-02 Aplicar arquitectura hexagonal por feature y principios de código limpio y DRY
 - **Tema:** arquitectura
-- **Contexto:** La pantalla necesita consultar un gateway HTTP, pero las reglas de dominio y presentación deberían poder cambiar sin acoplarse a una implementación concreta.
+- **Contexto:** La pantalla necesita consultar un gateway HTTP, pero las reglas de dominio y presentación deberían poder cambiar sin acoplarse a una implementación concreta. Elegí este enfoque porque también lo uso en mi trabajo actual y conozco sus límites y beneficios.
 - **Alternativas consideradas:**
   - Componentes y servicios planos: más simples, pero mezclarían HTTP, normalización y estado en pocos archivos.
   - Arquitectura por capas global: separaría responsabilidades, pero no encajaría tan naturalmente con una sola feature reutilizable.
   - Hexagonal por feature: mantiene dominio, aplicación y adaptadores separados con puertos explícitos.
-- **Decisión:** Adoptar hexagonal dentro de `features/movimientos`, con dominio, aplicación y adaptadores de entrada/salida.
-- **Por qué:** Permite cambiar la implementación del gateway sin alterar el caso de uso y hace visibles las responsabilidades en la sustentación.
+  - Repetir lógica o crear abstracciones para cada similitud: lo primero favorece inconsistencias; lo segundo puede añadir complejidad antes de que exista una necesidad real.
+- **Decisión:** Adoptar hexagonal dentro de `features/movimientos`, con dominio, aplicación y adaptadores de entrada/salida; aplicar código limpio y DRY cuando mejoren la claridad o eliminen duplicación real, sin abstraer por anticipado.
+- **Por qué:** Permite cambiar la implementación del gateway sin alterar el caso de uso y hace visibles las responsabilidades en la sustentación. La familiaridad con este enfoque, junto con prácticas de código limpio y DRY, ayudó a mantener responsabilidades claras y evitar duplicación sin crear abstracciones innecesarias.
 - **Consecuencias y trade-offs:** Hay más archivos y interfaces; a cambio se reduce el acoplamiento y es más fácil probar mapeos y errores.
 - **Dónde se ve:** [src/app/features/movimientos/](./src/app/features/movimientos/) y [src/app/features/movimientos/application/puertos/salida/movimientos.gateway.ts](./src/app/features/movimientos/application/puertos/salida/movimientos.gateway.ts).
 
@@ -206,16 +209,16 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
 - **Consecuencias y trade-offs:** Gano actualizaciones reactivas simples; acepto que el store sea específico de una pantalla y tenga temporizador propio.
 - **Dónde se ve:** [src/app/features/movimientos/adaptadores/entrada/ui/movimientos.store.ts](./src/app/features/movimientos/adaptadores/entrada/ui/movimientos.store.ts) y [src/app/features/movimientos/adaptadores/entrada/ui/movimientos.page.ts](./src/app/features/movimientos/adaptadores/entrada/ui/movimientos.page.ts).
 
-### D-17 Mantener el rango fijo del 1 al 20 de noviembre en esta parte
+### D-17 Construir la vista inicial con rango fijo
 - **Tema:** diseño
 - **Contexto:** El enunciado muestra una vista inicial y el mock tiene exactamente el rango disponible.
 - **Alternativas consideradas:**
   - Selector de fechas completo: ampliaría alcance y exigiría validar rangos desde la UI.
   - Carga automática sin rango visible: sería menos clara para el usuario.
-  - Constante visible con consulta fija y primera página.
-- **Decisión:** Consultar automáticamente `1 al 20 de noviembre de 2026`, mostrar el texto y no implementar búsqueda ni paginación visible.
-- **Por qué:** Es suficiente para el alcance requerido y evita inventar controles no indicados en el reto.
-- **Consecuencias y trade-offs:** Gano entrega centrada en la vista principal; dejo fuera filtros y carga progresiva.
+  - Constante visible con consulta fija; la primera entrega consultaba solo el lote inicial.
+- **Decisión:** Mantener el rango fijo `1 al 20 de noviembre de 2026` y ampliar en Parte 3 la consulta con búsqueda y carga progresiva sin paginación visible.
+- **Por qué:** El rango coincide con el mes de datos del reto; la Parte 3 exige que el tesorero pueda recorrer los 50.000 movimientos.
+- **Consecuencias y trade-offs:** Evito controles de fechas fuera del alcance; acepto que el rango requiere actualización cuando cambie el periodo de negocio. La decisión inicial de limitar la pantalla a la primera página quedó reemplazada por D-29 y D-30, que incorporan carga progresiva y virtualización.
 - **Dónde se ve:** [src/app/features/movimientos/adaptadores/entrada/ui/movimientos.page.ts](./src/app/features/movimientos/adaptadores/entrada/ui/movimientos.page.ts) y [src/app/features/movimientos/application/consulta.ts](./src/app/features/movimientos/application/consulta.ts).
 
 ### D-18 Activar errores reproducibles mediante `?escenario=`
@@ -254,19 +257,19 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
 - **Consecuencias y trade-offs:** Gano seguridad de tipos y errores tempranos; escribo más conversiones y validaciones.
 - **Dónde se ve:** [tsconfig.json](./tsconfig.json), [src/app/api-contracts/](./src/app/api-contracts/) y [src/app/features/movimientos/domain/](./src/app/features/movimientos/domain/).
 
-### D-21 No añadir librerías externas salvo las ya exigidas por Angular
+### D-21 Evitar dependencias de ejecución adicionales
 - **Tema:** proceso
 - **Contexto:** Había que entregar una solución funcional sin aumentar innecesariamente el paquete ni la superficie de mantenimiento.
 - **Alternativas consideradas:**
   - Librería UI: podría acelerar tablas y alertas, pero exigiría estilos y dependencias adicionales.
   - Librería decimal o estado: resolvería problemas generales, pero duplicaría capacidades disponibles con `bigint` y Signals.
   - Implementación con APIs y paquetes existentes.
-- **Decisión:** No añadir dependencias de UI, estado, decimal ni utilidades adicionales.
-- **Por qué:** Reducía riesgo de incompatibilidad, peso y deuda de auditoría; las necesidades ya estaban cubiertas por Angular, RxJS, TypeScript y Vitest.
-- **Consecuencias y trade-offs:** Gano un control simple del paquete y menos actualizaciones; debo implementar manualmente validación, estado y componentes.
+- **Decisión:** No añadir dependencias de ejecución para UI, estado, decimales o utilidades. Se aceptó `axe-core` como dependencia de desarrollo para las pruebas de accesibilidad descritas en D-33.
+- **Por qué:** Reducía el peso y mantenimiento del paquete de producción, sin impedir incorporar herramientas de prueba que no se entregan al usuario.
+- **Consecuencias y trade-offs:** Gano un paquete de ejecución más acotado; algunos componentes y utilidades se implementan con las capacidades existentes.
 - **Dónde se ve:** [package.json](./package.json) y el árbol de [src/app/shared/](./src/app/shared/).
 
-### D-22 No configurar lint automático en esta entrega
+### D-22 [Se decidió no implementar] No configurar lint automático en esta entrega
 - **Tema:** proceso
 - **Contexto:** El proyecto no tenía un comando de lint y el tiempo debía priorizar funcionalidad y pruebas.
 - **Alternativas consideradas:**
@@ -347,29 +350,107 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
   - Formularios reactivos con etiqueta, instrucciones y errores referenciados por `aria-describedby`, más regiones de estado.
 - **Decisión:** Usar Angular Reactive Forms, campos etiquetados, foco al primer error, anuncios de estado y pruebas estructurales del DOM.
 - **Por qué:** Mantiene comportamiento explícito y accesible sin aumentar dependencias.
-- **Consecuencias y trade-offs:** Gano validación de cliente consistente y errores vinculados; una auditoría axe, lectores de pantalla y pruebas manuales en Chrome, Edge y Firefox siguen pendientes.
+- **Consecuencias y trade-offs:** Gano validación de cliente consistente y errores vinculados; axe automatizado cubre WCAG A-AA salvo contraste en jsdom. Lectores de pantalla y pruebas manuales en Chrome, Edge y Firefox siguen pendientes.
 - **Dónde se ve:** [src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.html](./src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.html) y [test/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.spec.ts](./test/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.spec.ts).
+
+### D-29 Cargar los movimientos al desplazarse, sin botones de paginación
+- **Tema:** rendimiento | diseño
+- **Contexto:** El tesorero debe recorrer los 50.000 movimientos en una única lista; el contrato limita cada respuesta a 500 y usa cursor.
+- **Alternativas consideradas:**
+  - Descargar 50.000 filas en una petición: incumple el máximo de 500 y aumenta latencia/memoria inicial.
+  - Botones de paginación: contradice la experiencia pedida.
+  - Solicitar el siguiente cursor al acercarse al final de la región desplazable.
+- **Decisión:** Solicitar 500 filas por lote y concatenarlas a la lista cuando el usuario se acerca al final; no presentar controles de página.
+- **Por qué:** Mantiene el trabajo inicial acotado y respeta el contrato, pero permite recorrer todo el mes. Una espera mínima de 125 ms entre lotes limita la carga a 8 solicitudes/s, por debajo del máximo común de 10.
+- **Consecuencias y trade-offs:** La lista queda parcialmente cargada mientras se recorre; errores del siguiente lote conservan los datos visibles y permiten reintento explícito.
+- **Dónde se ve:** [src/app/features/movimientos/adaptadores/entrada/ui/movimientos.store.ts](./src/app/features/movimientos/adaptadores/entrada/ui/movimientos.store.ts) y [src/app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos.html](./src/app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos.html).
+
+### D-30 Virtualizar la tabla de movimientos
+- **Tema:** rendimiento | accesibilidad
+- **Contexto:** Aunque se soliciten lotes, el DOM podría acumular hasta 50.000 filas al final del recorrido y degradar scroll, render y memoria.
+- **Alternativas consideradas:**
+  - Mantener todos los nodos de tabla: simple, pero el número de nodos crece con el recorrido.
+  - Añadir una librería de virtualización: abstrae mediciones, pero introduce peso/dependencia.
+  - Mantener una ventana de filas y filas separadoras con altura reservada.
+- **Decisión:** Usar una ventana virtualizada de filas de altura fija, con margen, dentro de una región desplazable accesible por teclado.
+- **Por qué:** La fila fija permite calcular la ventana sin renderizar todo el conjunto; no se añadió dependencia.
+- **Consecuencias y trade-offs:** Descripción larga se trunca visualmente y se conserva en `title`; la accesibilidad de virtualización debe verificarse con lector de pantalla y en navegadores objetivo.
+- **Dónde se ve:** [src/app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos.ts](./src/app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos.ts), [src/styles.css](./src/styles.css) y [test/app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos.spec.ts](./test/app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos.spec.ts).
+
+### D-31 Debouncear y cancelar búsquedas anteriores
+- **Tema:** rendimiento | confiabilidad
+- **Contexto:** INC-2026-1107 muestra que las respuestas fuera de orden y una respuesta amplia antigua sustituyeron el resultado correcto; la API limita a 10 solicitudes por segundo.
+- **Alternativas consideradas:**
+  - Consultar por tecla y permitir que todas las respuestas actualicen la lista: reproduce el incidente.
+  - Debounce sin cancelación: todavía permite que una respuesta antigua llegue después.
+  - Espera de 350 ms más `switchMap`, contador del backend y reintento manual tras `Retry-After`.
+- **Decisión:** Cancelar la suscripción anterior inmediatamente al cambiar la consulta; emitir texto de al menos tres caracteres tras 350 ms de inactividad. No reintentar `429` automáticamente.
+- **Por qué:** Reducir llamadas y garantizar que solo la búsqueda vigente publique resultados; mostrar el total aproximado que devuelve la API.
+- **Consecuencias y trade-offs:** Se acepta hasta 350 ms de pausa antes de iniciar la búsqueda; una consulta lenta se aborta aunque el usuario vuelva al término anterior.
+- **Dónde se ve:** [src/app/features/movimientos/adaptadores/entrada/ui/movimientos.store.ts](./src/app/features/movimientos/adaptadores/entrada/ui/movimientos.store.ts), [src/app/features/movimientos/adaptadores/entrada/ui/movimientos.page.html](./src/app/features/movimientos/adaptadores/entrada/ui/movimientos.page.html) y las pruebas de `MovimientosStore`.
+
+### D-32 [Se decidió no implementar] No inventar el endpoint para beneficiarios inscritos
+- **Tema:** API | seguridad | alcance
+- **Contexto:** El plan pide la pantalla siguiente, pero el contrato solo define POST de inscripción y renovación de sesión; no hay respuesta de listado.
+- **Alternativas consideradas:**
+  - Suponer un `GET /beneficiarios` y mostrar campos inventados: oculta la falta de contrato y puede exponer datos protegidos.
+  - Listar el mapa temporal del mock: no representa el estado bancario ni sobrevive a una recarga.
+  - Documentar la dependencia de contrato y dejar el diseño técnico listo para extenderlo cuando esté aprobado.
+- **Decisión:** No añadir un endpoint ni pantalla simulada como servicio real; documentar datos mínimos, seguridad, capas y pasos en `GUIA-EXTENSION.md`.
+- **Por qué:** La respuesta de inscripción no contiene los datos necesarios para una lista fiable.
+- **Consecuencias y trade-offs:** La futura pantalla queda bloqueada hasta acordar ruta, DTO, cursor, permisos y enmascaramiento con el dueño de API; se evita prometer una lectura que no existe.
+- **Dónde se ve:** [GUIA-EXTENSION.md](./GUIA-EXTENSION.md) y [src/app/api-contracts/beneficiarios.dto.ts](./src/app/api-contracts/beneficiarios.dto.ts).
+
+### D-33 Automatizar la revisión de accesibilidad con axe-core
+- **Tema:** pruebas | accesibilidad
+- **Contexto:** La estructura accesible debía verificarse más allá de pruebas individuales de etiquetas y roles.
+- **Alternativas consideradas:**
+  - Mantener solo assertions manuales del DOM: no comprueban automáticamente un conjunto amplio de reglas WCAG.
+  - Ejecutar axe en jsdom y agregar una dependencia solo de desarrollo.
+  - Instalar una herramienta de auditoría en la aplicación de producción: añade peso que no necesita el usuario final.
+- **Decisión:** Añadir `axe-core` como dependencia de desarrollo y ejecutar WCAG 2.1/2.2 A-AA desde `npm test`, desactivando `color-contrast` en jsdom.
+- **Por qué:** jsdom no implementa canvas para esa regla; el contraste ya está calculado/documentado en estilos, pero requiere verificación manual en navegador.
+- **Consecuencias y trade-offs:** Las pruebas detectan problemas estructurales comunes sin aumentar el paquete de producción; no sustituyen contraste, teclado, lector de pantalla ni validación manual.
+- **Dónde se ve:** [package.json](./package.json) y [test/app/features/movimientos/adaptadores/entrada/ui/movimientos.accesibilidad.spec.ts](./test/app/features/movimientos/adaptadores/entrada/ui/movimientos.accesibilidad.spec.ts).
+
+### D-34 Memorizar las coincidencias de la API simulada
+- **Tema:** rendimiento
+- **Contexto:** El handler volvía a filtrar y ordenar 50.000 movimientos para cada cursor. Cargar 100 lotes repetía innecesariamente el mismo trabajo.
+- **Alternativas consideradas:**
+  - Recalcular y ordenar el conjunto en cada petición: implementación sencilla, pero multiplica trabajo al recorrer el cursor.
+  - Memorizar todas las combinaciones sin límite: reduce cómputo, pero permite retener muchas listas filtradas.
+  - Mantener hasta cuatro resultados ordenados por referencia débil del dataset y clave de rango/texto.
+- **Decisión:** Cachear las cuatro consultas más recientes por conjunto de datos con `WeakMap`, sin mutar el arreglo original.
+- **Por qué:** La paginación repite la misma combinación de rango y texto; el límite acota las referencias activas y la referencia débil deja liberar conjuntos de prueba.
+- **Consecuencias y trade-offs:** Disminuye el costo de páginas posteriores; cambios mutables del dataset no invalidan la caché, por lo que se asume que el conjunto generado es inmutable.
+- **Dónde se ve:** [src/app/mock-api/movimientos-repositorio.ts](./src/app/mock-api/movimientos-repositorio.ts).
 
 ## Lo que dejé fuera y por qué
 
-- **Backend real y persistencia de base de datos:** el alcance se presentó como API simulada dentro de Angular; construir un servidor ampliaría procesos, autenticación y despliegue sin una necesidad explícita.
-- **Cookies `HttpOnly`, `Secure` y `SameSite=Strict` reales:** JavaScript no puede crear ni leer una cookie `HttpOnly`; el mock representa el estado del servidor, no afirma un comportamiento real del navegador.
-- **Consulta de beneficiarios inscritos:** el reto no define el endpoint de listado; esta parte solo cubre la inscripción.
-- **Búsqueda y paginación visibles:** la solución usa el rango fijo indicado y mantiene la primera página; la API sí admite cursor por contrato.
-- **Saldo posterior en la tabla:** el dato existe en el modelo, pero no estaba definido como parte visual de la vista final.
-- **Autorización real de cuenta:** el mock contiene escenarios como `SIN_PERMISO_CUENTA`, pero no representa identidades ni roles reales.
-- **Auditoría automática axe, lectores de pantalla y revisión manual en Chrome, Edge y Firefox:** no estaban disponibles en la infraestructura; hay pruebas de estructura y asociaciones accesibles del formulario.
-- **Medición de rendimiento con perfiles reales:** se hizo build y tamaño inicial, pero no se midieron dispositivos, latencia de red ni CPU reales.
-- **Lint:** no había configuración ni script; no se introdujo solo para cumplir esta entrega.
-- **Herramientas externas, librerías nuevas o servidores adicionales:** la solución debía ser reproducible con Angular, RxJS y npm sin dependencias nuevas.
+D-22 y D-32 documentan decisiones de no implementar en esta entrega. Los siguientes puntos también quedaron fuera del alcance. No son funcionalidades realizadas ni promesas de implementación; explican qué no se construyó y por qué.
+
+- **Backend real y persistencia de base de datos:** las alternativas eran añadir un servidor y base de datos o mantener el mock frontend definido por el alcance. Elegí el mock para no añadir despliegue, autenticación y almacenamiento que el reto no exigía; por eso los datos simulados no representan persistencia real.
+- **Cookies `HttpOnly`, `Secure` y `SameSite=Strict` reales:** las alternativas eran simular el contrato en el navegador o implementar un servidor capaz de emitir cookies seguras. Elegí documentar el límite del mock y no afirmar que JavaScript puede crear o leer una cookie `HttpOnly`.
+- **Consulta de beneficiarios inscritos:** las alternativas eran inventar un `GET` o esperar a que el contrato especifique ruta y respuesta. Elegí no inventarlo para no mostrar una lista que no representaría necesariamente los datos del banco; D-32 registra el análisis.
+- **Selector de rango:** las alternativas eran mantener el rango contractual fijo o crear controles de fecha y validar rangos adicionales. Elegí el rango fijo para respetar el alcance; sí se implementó la búsqueda y carga incremental descritas en D-29 y D-31.
+- **Saldo posterior en la tabla:** las alternativas eran añadirlo a la vista o limitar las columnas a lo definido para la pantalla. Elegí no mostrarlo porque no estaba especificado como requisito visual, aunque el dato exista en el modelo.
+- **Autorización real de cuenta:** las alternativas eran conectar identidades y roles a un backend o conservar escenarios de error simulados. Elegí lo segundo porque el proyecto no tiene servidor ni proveedor de identidad; el escenario no equivale a autorización real.
+- **Revisión manual con lectores de pantalla y en Chrome, Edge y Firefox:** se podía completar una auditoría en navegadores reales o limitar la verificación a pruebas automatizadas. Se añadieron pruebas con axe-core (D-33), pero la revisión manual de teclado, foco, contraste y lectores de pantalla quedó pendiente y no se presenta como realizada.
+- **Medición de rendimiento con perfiles reales:** las alternativas eran medir con dispositivos y perfiles de red/CPU representativos o reportar únicamente build y tamaño del paquete. Se realizó esto último por el tiempo y entorno de la entrega; la medición real queda pendiente.
+- **Herramientas de ejecución adicionales:** se podía incorporar infraestructura o librerías de producción para ampliar capacidades, o limitar la solución a Angular, RxJS y npm. Elegí lo segundo para mantener la entrega reproducible y acotada; `axe-core` se incorporó solo para pruebas, no al paquete de ejecución.
 
 ## Si tuviera más tiempo
 
-1. Añadiría pruebas end-to-end en navegador para verificar rutas, consulta inicial, reintentos y escenarios visibles.
-2. Mediría carga real en varios perfiles de CPU/red y ajustaría la carga diferida si fuera necesario.
-3. Inyectaría un reloj de aplicación (`Clock`) para eliminar dependencia directa de `new Date()` y facilitar pruebas de vencimiento e idempotencia.
-4. Añadiría una revisión de accesibilidad automática y una revisión manual de teclado, foco, contraste y lectores de pantalla.
-5. Mejoraría la observabilidad del mock con logs estructurados solo en desarrollo y sin datos sensibles.
-6. Extraería validadores reutilizables de beneficiarios para compartirlos entre mock y una futura pantalla.
-7. Documentaría el contrato de errores y pruebas HTTP con ejemplos adicionales de cabeceras.
-8. Configuraría lint y formato automático como parte de CI si el proyecto pasara a un equipo real.
+Las siguientes son mejoras que propondría para una iteración futura; no forman parte de lo implementado ni de los criterios que guiaron el alcance actual.
+
+1. Añadiría filtros por campo en tablas y búsquedas para permitir análisis más preciso de la información, incluida la posibilidad de combinar criterios y visualizar claramente los filtros activos.
+2. Evolucionaría la interfaz hacia diseño atómico y una biblioteca de componentes reutilizables —átomos, moléculas y organismos— para homogeneizar estados, espaciados, tipografías y comportamientos.
+3. Mejoraría integralmente el diseño visual y la experiencia de usuario, cuidando jerarquía, densidad de información, estados vacíos y de carga, responsive, microinteracciones y consistencia con el resto de un futuro sistema de diseño.
+4. Añadiría pruebas end-to-end en navegador para verificar rutas, consulta inicial, reintentos y escenarios visibles.
+5. Mediría carga real en varios perfiles de CPU/red y ajustaría la carga diferida si fuera necesario.
+6. Completaría la revisión de accesibilidad con pruebas manuales de teclado, foco, contraste y lectores de pantalla en navegadores reales, como complemento a axe-core.
+7. Mejoraría la observabilidad del mock con logs estructurados solo en desarrollo y sin datos sensibles.
+8. Extraería validadores reutilizables de beneficiarios para compartirlos entre mock y una futura pantalla.
+9. Documentaría el contrato de errores y pruebas HTTP con ejemplos adicionales de cabeceras.
+10. Configuraría lint y formato automático como parte de CI si el proyecto pasara a un equipo real.
+11. Validaria mejor la cobertura

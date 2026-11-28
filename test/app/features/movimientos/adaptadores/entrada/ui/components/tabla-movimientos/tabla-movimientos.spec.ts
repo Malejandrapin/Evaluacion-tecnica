@@ -1,8 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  MOVIMIENTOS_EJEMPLO,
-  crearMovimientos,
-} from '@testing/fixtures/movimientos.fixture';
+import { MOVIMIENTOS_EJEMPLO, crearMovimientos } from '@testing/fixtures/movimientos.fixture';
 import type { Movimiento } from '@app/features/movimientos/domain/movimiento';
 import { TablaMovimientos } from '@app/features/movimientos/adaptadores/entrada/ui/components/tabla-movimientos/tabla-movimientos';
 
@@ -52,18 +49,35 @@ describe('TablaMovimientos', () => {
     expect(el.querySelector('orion')).toBeNull();
   });
 
-  it('renderiza 100 filas con crearMovimientos(100)', () => {
+  it('virtualiza la lista y mantiene en el DOM solo las filas visibles', () => {
     const { el } = crear(crearMovimientos(100));
-    expect(el.querySelectorAll('tbody tr').length).toBe(100);
+    expect(el.querySelectorAll('tbody tr:not(.tabla-movimientos__separador)').length).toBe(24);
+    expect(el.querySelector('.tabla-movimientos__separador')).not.toBeNull();
+  });
+
+  it('mantiene acotado el DOM y permite desplazarse por 50.000 movimientos', () => {
+    const { fixture, el } = crear(crearMovimientos(50_000), { total: 50_000 });
+    const viewport = el.querySelector('[role="region"]') as HTMLDivElement;
+    expect(el.querySelectorAll('tbody tr:not(.tabla-movimientos__separador)')).toHaveLength(24);
+
+    viewport.scrollTop = 5000 * 64;
+    viewport.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('tbody tr:not(.tabla-movimientos__separador)').length).toBeLessThan(
+      40,
+    );
+    expect(el.querySelector('tbody tr:not(.tabla-movimientos__separador)')?.textContent).toContain(
+      'RF-004991',
+    );
   });
 
   it('muestra el texto de completitud solo si hay siguienteCursor', () => {
     const sin = crear(crearMovimientos(3), { total: 3 }).el.textContent ?? '';
-    expect(sin).not.toContain('aproximadamente');
-    const con = crear(crearMovimientos(3), { siguienteCursor: 'abc', total: 250 }).el
-      .textContent;
-    expect(con).toContain('Se muestran 3 de aproximadamente 250 movimientos');
-    expect(con).toContain('incompleta');
+    expect(sin).toContain('Coincidencias aproximadas: 3');
+    const con = crear(crearMovimientos(3), { siguienteCursor: 'abc', total: 250 }).el.textContent;
+    expect(con).toContain('Se han cargado 3 de aproximadamente 250 movimientos');
+    expect(con).toContain('se cargarán automáticamente');
   });
 
   it('conserva la fila de DOM por id al reemplazar la lista', () => {

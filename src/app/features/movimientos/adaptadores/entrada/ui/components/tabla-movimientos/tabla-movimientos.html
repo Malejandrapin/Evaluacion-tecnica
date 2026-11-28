@@ -1,13 +1,28 @@
 @if (siguienteCursor() !== null) {
   <app-alerta variante="advertencia">
-    Se muestran {{ movimientos().length }} de aproximadamente {{ totalAproximado() }} movimientos.
-    La lista está incompleta.
+    Se han cargado {{ movimientos().length }} de aproximadamente
+    {{ totalAproximado() }} movimientos. Desplácese por la lista; los siguientes se cargarán
+    automáticamente.
   </app-alerta>
 }
-<div class="tabla-movimientos">
+<div
+  #viewport
+  class="tabla-movimientos__desplazamiento"
+  role="region"
+  aria-label="Lista desplazable de movimientos"
+  tabindex="0"
+  (scroll)="alDesplazar($event)"
+>
   <table class="tabla-movimientos__tabla">
     <caption>
-      Movimientos de la cuenta corriente terminada en 4471@if (rango()) {, {{ rango() }}}
+      Movimientos de la cuenta corriente terminada en 4471
+      @if (rango()) {
+        , {{ rango() }}
+      }
+      . Coincidencias aproximadas:
+      {{
+        totalAproximado()
+      }}.
     </caption>
     <thead>
       <tr>
@@ -20,11 +35,16 @@
       </tr>
     </thead>
     <tbody>
-      @for (m of movimientos(); track m.id) {
+      @if (alturaSuperior() > 0) {
+        <tr class="tabla-movimientos__separador" aria-hidden="true">
+          <td colspan="6" [style.height.px]="alturaSuperior()"></td>
+        </tr>
+      }
+      @for (m of movimientosVisibles(); track m.id) {
         <tr>
           <td>{{ fecha(m.fecha) }}</td>
-          <td>{{ m.descripcion }}</td>
-          <td>{{ m.referencia }}</td>
+          <td [attr.title]="m.descripcion">{{ m.descripcion }}</td>
+          <td [attr.title]="m.referencia">{{ m.referencia }}</td>
           <td>
             @if (m.naturaleza === 'CREDITO') {
               <app-etiqueta texto="Crédito (suma)" simbolo="+" tono="positiva" />
@@ -43,6 +63,14 @@
           </td>
         </tr>
       }
+      @if (alturaInferior() > 0) {
+        <tr class="tabla-movimientos__separador" aria-hidden="true">
+          <td colspan="6" [style.height.px]="alturaInferior()"></td>
+        </tr>
+      }
     </tbody>
   </table>
 </div>
+@if (cargandoMas()) {
+  <p class="tabla-movimientos__progreso">Cargando los siguientes movimientos…</p>
+}

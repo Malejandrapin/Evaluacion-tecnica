@@ -2,6 +2,21 @@
 <main class="pagina-movimientos">
   <app-cabecera-cuenta [rango]="rango" />
 
+  <div class="pagina-movimientos__busqueda">
+    <label for="buscar-movimientos">Buscar por referencia o descripción</label>
+    <input
+      id="buscar-movimientos"
+      type="search"
+      autocomplete="off"
+      [value]="store.textoBusqueda()"
+      aria-describedby="ayuda-busqueda"
+      (input)="alCambiarBusqueda($event)"
+    />
+    <p id="ayuda-busqueda" class="pagina-movimientos__ayuda-busqueda">
+      Escriba al menos 3 caracteres. Los resultados se actualizan automáticamente.
+    </p>
+  </div>
+
   <section aria-labelledby="titulo-estado" class="pagina-movimientos__estado">
     <h2 id="titulo-estado" class="visually-hidden">Estado de la consulta</h2>
     <div role="status" class="pagina-movimientos__anuncios">
@@ -15,14 +30,35 @@
         @case ('exitoso') {
           @if (e.pagina.consolidacionEnCurso) {
             <app-aviso-consolidacion />
-          } @else if (e.pagina.siguienteCursor === null) {
+          }
+          @if (store.textoBusqueda().trim().length >= 3) {
             <p class="pagina-movimientos__completitud">
-              Se muestran todos los movimientos del rango consultado ({{ e.pagina.movimientos.length }}). La lista está completa. Puede volver a consultar para actualizar los resultados.
+              Coincidencias aproximadas para «{{ store.textoBusqueda().trim() }}»:
+              {{ e.pagina.totalAproximado }}.
             </p>
           } @else {
             <p class="pagina-movimientos__completitud">
-              Se muestra una parte de los movimientos encontrados. La lista está incompleta. Puede volver a consultar para actualizar los resultados disponibles.
+              {{ e.pagina.totalAproximado }} movimientos en el rango consultado.
             </p>
+          }
+          @if (e.pagina.consolidacionEnCurso) {
+            <p class="pagina-movimientos__completitud">
+              Se muestran {{ e.pagina.movimientos.length }} movimientos recibidos. El cierre
+              contable puede hacer que falten registros del día anterior.
+            </p>
+          } @else if (e.pagina.siguienteCursor === null) {
+            <p class="pagina-movimientos__completitud">
+              Se cargaron {{ e.pagina.movimientos.length }} movimientos. La lista está completa.
+              Puede volver a consultar para actualizar los resultados.
+            </p>
+          } @else {
+            <p class="pagina-movimientos__completitud">
+              Se cargaron {{ e.pagina.movimientos.length }} de aproximadamente
+              {{ e.pagina.totalAproximado }}. Desplácese por la lista para cargar el resto.
+            </p>
+          }
+          @if (store.cargandoMas()) {
+            <p class="pagina-movimientos__completitud">Cargando los siguientes movimientos…</p>
           }
         }
       }
@@ -38,9 +74,7 @@
 
     @if (e.tipo === 'vacio' || e.tipo === 'exitoso') {
       <div class="pagina-movimientos__acciones">
-        <button type="button" class="btn" (click)="store.reintentar()">
-          Volver a consultar
-        </button>
+        <button type="button" class="btn" (click)="store.reintentar()">Volver a consultar</button>
       </div>
     }
   </section>
@@ -53,7 +87,30 @@
         [totalAproximado]="e.pagina.totalAproximado"
         [siguienteCursor]="e.pagina.siguienteCursor"
         [rango]="rango"
+        [consulta]="store.textoBusqueda()"
+        [cargandoMas]="store.cargandoMas()"
+        (cargarMas)="store.cargarMas()"
       />
+      @if (store.errorCargaMas(); as errorMas) {
+        <div class="pagina-movimientos__error-carga" role="alert">
+          <p>
+            No fue posible cargar el siguiente grupo de movimientos.
+            @if (errorMas.tipo === 'LIMITE_EXCEDIDO' && store.segundosRestantesMas() > 0) {
+              Espere {{ store.segundosRestantesMas() }} segundos antes de reintentar.
+            } @else {
+              Puede reintentar sin perder los resultados ya cargados.
+            }
+          </p>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="store.segundosRestantesMas() > 0"
+            (click)="store.reintentarCargaMas()"
+          >
+            Reintentar carga
+          </button>
+        </div>
+      }
     </section>
   }
 </main>
