@@ -3,12 +3,20 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "paths": {
+      "@app/*": [
+        "./src/app/*"
+      ],
+      "@testing/*": [
+        "./test/*"
+      ]
+    },
     "types": [
       "vitest/globals"
     ]
   },
   "include": [
     "src/**/*.d.ts",
-    "src/**/*.spec.ts"
+    "test/**/*.spec.ts"
   ]
 }

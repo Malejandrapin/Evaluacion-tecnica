@@ -7,7 +7,6 @@ export interface Movimiento {
   readonly id: string;
   /** ISO 8601 con zona, tal como llega. */
   readonly fecha: string;
-  /** Texto NO confiable. */
   readonly descripcion: string;
   readonly referencia: string;
   readonly naturaleza: Naturaleza;

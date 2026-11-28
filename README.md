@@ -1,165 +1,253 @@
-# Movimientos de la cuenta (Parte 1)
+# Movimientos de la cuenta y API simulada
 
-Pantalla "Movimientos de la cuenta" para la cuenta corriente `CC-0001-4471`. Es una aplicación Angular que consulta `GET /api/v1/cuentas/{cuentaId}/movimientos`. Una API simulada responde esa llamada dentro del navegador, con 50.000 movimientos generados de forma determinista.
+Aplicación Angular para consultar los movimientos de la cuenta corriente `CC-0001-4471`. Incluye una API simulada en el navegador que implementa los tres endpoints de `RETO-TECNICO.md` §4.2 y genera 50.000 movimientos de forma determinista.
 
 ## Requisitos previos
 
 - Node.js 22 o superior.
-- npm (el proyecto declara `npm@12.0.2` en `packageManager`).
+- npm. El proyecto declara `npm@12.0.2` en `packageManager`.
 
-## Instalación
+## Instalación y ejecución
 
 ```bash
 npm install
-```
-
-## Desarrollo
-
-```bash
 npm start
 ```
 
-Abre `http://localhost:4200/`. La raíz redirige a `/cuentas/CC-0001-4471/movimientos`. La aplicación se recarga al guardar cambios.
+Abre `http://localhost:4200/`. La raíz redirige a `/cuentas/CC-0001-4471/movimientos` y conserva el parámetro `?escenario=`.
 
-## API simulada
-
-La API simulada corre dentro de la aplicación (un `HttpInterceptor`). `npm start` basta: no hay otro proceso, servidor ni proxy que levantar. Implementa tres endpoints; la pantalla solo usa el primero:
-
-| Endpoint | Uso |
-|---|---|
-| `GET /api/v1/cuentas/{cuentaId}/movimientos` | Lo consulta la pantalla. |
-| `POST /api/v1/beneficiarios` | Solo contrato y mock (Partes 2 y 3). |
-| `POST /api/v1/sesion/renovar` | Solo contrato y mock (Partes 2 y 3). |
-
-El escenario se elige con el parámetro `?escenario=` de la URL (ver [Escenarios](#escenarios)). Un valor ausente o desconocido equivale a `normal`.
-
-## Pruebas
+## Pruebas y build
 
 ```bash
 npm test
-```
-
-Un solo comando ejecuta todas las pruebas (Vitest + jsdom, vía `ng test --no-watch`): dominio, formato, generador, API simulada, gateway, store y componentes. No hay un script aparte por tipo de prueba. Para un solo archivo:
-
-```bash
-npm test -- --include src/app/app.spec.ts
-```
-
-## Build
-
-```bash
 npm run build
 ```
 
-Genera la compilación de producción en `dist/`.
+`npm test` ejecuta una sola pasada de Vitest con jsdom mediante `ng test --no-watch`. Las suites están separadas del código fuente bajo `test/app/`, replicando el árbol de `src/app/`. Para ejecutar un archivo:
 
-Presupuesto del paquete inicial: aviso a 260 kB y error a 300 kB (tamaño sin comprimir). Ver la decisión [Presupuesto del paquete inicial](#presupuesto-del-paquete-inicial).
-
-## Lint
-
-No hay lint configurado: no existe ESLint ni un script `lint` en `package.json`.
-
-## Estructura del proyecto
-
-Arquitectura hexagonal (puertos y adaptadores) dentro del feature `movimientos`. Rutas relativas a `src/app/`.
-
-```
-app.config.ts, app.routes.ts      Raíz de composición: enlaza puerto y adaptador, y el mock
-api-contracts/                    DTO del contrato de la API (sin lógica)
-core/config/, core/csrf/          Constantes de la cuenta y del portal; lector del token CSRF
-shared/format/                    formatearMonto, formatearFecha
-shared/ui/                        Componentes reutilizables: alerta, etiqueta
-features/movimientos/
-  domain/                         Movimiento, MontoDecimal, errores (sin Angular ni RxJS)
-  application/                    Caso de uso ConsultarMovimientos y puerto de salida MovimientosGateway
-  adaptadores/entrada/ui/         Página, store y componentes de la pantalla
-  adaptadores/salida/http/        Gateway HTTP, mapper DTO → dominio, clasificación de errores
-mock-api/                         API simulada: enrutador y handlers puros, generador, interceptor
-src/testing/fixtures/             Datos y gateway falso para pruebas
+```bash
+npm test -- --include ../test/app/app.spec.ts
 ```
 
-Solo `app.config.ts` importa `mock-api/`. El núcleo (`domain/` y `application/`) no depende de `adaptadores/`.
+La verificación final del cambio pasa con **31 archivos y 281 pruebas**. El build de producción también pasa sin advertencias de presupuesto. No hay lint configurado ni dependencias añadidas.
 
-## Decisiones de la Parte 1
+## API simulada
 
-| Id | Decisión | Razón |
-|---|---|---|
-| D-01 | Arquitectura hexagonal por feature, sin Atomic Design. | El núcleo se prueba con un gateway falso. Cambiar de mock a API real solo toca `app.config.ts`. |
-| D-02 | La API simulada corre en el navegador con un `HttpInterceptor` y lógica en funciones puras. | Un solo proceso y cero dependencias. No ejercita la red ni la cookie reales. |
-| D-03 | El generador arma la composición exacta y la baraja con un PRNG con semilla. | Conteos exactos y verificables, no aproximados. |
-| D-04 | Errores tipados con una tabla de mensajes y de política de reintento por tipo. | Cada error pide una acción distinta (volver al portal, esperar, reintentar, contactar al administrador). |
-| D-05 | Una sola hoja de estilos global externa, sin estilos de componente ni `style=""`, y `inlineCritical: false`. | Cumple la CSP `default-src 'self'; script-src 'self'` sin `'unsafe-inline'`. Se pierde el encapsulamiento de estilos de Angular. |
-| D-06 | Formato de montos por manipulación de texto, sin `Number`. | Sin pérdida de precisión y misma salida en navegador y pruebas. Solo soporta COP con dos decimales. |
-| D-07 | Un `Store` por componente con `Subject` + `switchMap`. | Cancela la petición anterior y gana la última consulta. |
-| D-08 | Sin búsqueda ni paginación visible. | Son parte de la Parte 3. El puerto ya acepta `texto` y `cursor`. |
+La API corre dentro de un `HttpInterceptor`; no requiere servidor ni proxy adicional.
 
-### Presupuesto del paquete inicial
+| Endpoint | Implementación |
+|---|---|
+| `GET /api/v1/cuentas/{cuentaId}/movimientos` | Validación, búsqueda, cursor, escenarios y datos deterministas. |
+| `POST /api/v1/beneficiarios` | CSRF, UUID v4, validación acumulada, idempotencia, clave dinámica, duplicados y alta. |
+| `POST /api/v1/sesion/renovar` | Validación y rotación del CSRF vigente y renovación de sesión. |
 
-El presupuesto `initial` del build de producción pasa de 150 kB (aviso) y 200 kB (error) a 260 kB (aviso) y 300 kB (error). Angular y su enrutador ya pesan unos 221 kB sin comprimir, así que el límite anterior no era alcanzable con ninguna aplicación que use el enrutador. El paquete inicial actual mide unos 251 kB sin comprimir y unos 68 kB con gzip (tamaño de transferencia que informa el build). El requisito R1.5 se verifica sobre el tamaño gzip. El generador y la página se cargan con `import()` dinámico y quedan fuera del paquete inicial.
+Las rutas o combinaciones de método y ruta no reconocidas devuelven `404 NO_ENCONTRADO`. El interceptor carga los 50.000 movimientos únicamente para el GET que los necesita.
 
-## Limitaciones conocidas
+### Estado de sesión simulado
 
-- No hay búsqueda ni paginación visible. La pantalla muestra la primera página (100 movimientos) de unos 50.000 y lo declara.
-- Hay un solo rango de fechas, fijo: `2026-11-01` a `2026-11-20`. No hay selector.
-- La cookie de sesión y el token CSRF son simulados. `index.html` no define un token; el lector devuelve `null` si no existe.
-- Los mocks de `POST /beneficiarios` y `POST /sesion/renovar` no tienen lógica de negocio, no implementan idempotencia real y no validan el cuerpo. Solo comprueban que lleguen las cabeceras.
-- El saldo (`saldoPosterior`) forma parte del modelo, pero no se muestra.
-- El mock de `limite` responde siempre 429 con `Retry-After: 3`. No cuenta solicitudes por segundo.
-- Con la API simulada no se ejercita la red real. El rendimiento no se mide en esta parte.
+Cada instancia creada por `crearMockApiInterceptor` tiene un `EstadoSimulacion` propio e inyectable en pruebas. El estado vive solo en memoria y contiene:
+
+- vencimiento de la sesión, inicialmente cinco minutos después de crear la instancia;
+- token CSRF vigente y secuencia de rotación;
+- timestamps del límite de solicitudes;
+- intentos y bloqueo de la clave dinámica;
+- respuestas idempotentes con su fecha de creación;
+- beneficiarios inscritos y secuencia de IDs;
+- control del primer fallo transitorio.
+
+Una recarga completa crea otra instancia: se pierden beneficiarios, intentos, idempotencia, rate limit y tokens rotados. No se usa `localStorage`, `sessionStorage`, IndexedDB ni otra persistencia del navegador.
+
+El contrato real transporta la sesión en una cookie `HttpOnly`, `Secure` y `SameSite=Strict`. JavaScript no puede crear ni leer una cookie `HttpOnly`; por eso este mock modela únicamente el estado que mantendría el servidor, dentro de la instancia del interceptor. No afirma ni intenta simular una cookie `HttpOnly` real.
+
+El enrutador captura un único instante por petición. Después de reconocer la ruta:
+
+1. devuelve `401 SESION_VENCIDA` si el reloj alcanzó el vencimiento o si está activo el escenario `sesion-vencida`;
+2. aplica el límite común;
+3. ejecuta el handler;
+4. ante cualquier `2xx`, renueva la sesión a ese instante más cinco minutos y añade `X-Sesion-Vence-En` en ISO 8601 con zona `-05:00`.
+
+No se envía cabecera `Authorization`.
+
+### CSRF
+
+El token inicial es el dato simulado:
+
+```text
+DATO_SIMULADO-csrf-token-inicial
+```
+
+Está declarado en `src/index.html` como `<meta name="csrf-token">` y coincide con `CSRF_TOKEN_INICIAL_SIMULADO` de `estado-simulacion.ts`.
+
+- Beneficiarios exige que `X-CSRF-Token` coincida exactamente con el token vigente; si falta o difiere, responde `403 CSRF_INVALIDO`.
+- Renovar sesión conserva la compatibilidad contractual: token ausente o incorrecto responde `401 SESION_VENCIDA`.
+- Cada renovación exitosa emite un token distinto (`DATO_SIMULADO-csrf-token-rotado-N`) e invalida el anterior.
+- `venceEn` del cuerpo coincide exactamente con `X-Sesion-Vence-En` y con el vencimiento guardado.
+
+Al recargar la aplicación se restablecen tanto el meta inicial como el estado en memoria.
+
+### Límite común
+
+El límite es común a los tres endpoints: **10 solicitudes en una ventana móvil de 1 segundo por instancia de sesión**. Las diez primeras se procesan. La undécima responde:
+
+```json
+{"codigo":"LIMITE_EXCEDIDO"}
+```
+
+con `Retry-After` entero. Las solicitudes rechazadas por el límite no se agregan a la ventana. El escenario `limite` sigue disponible y responde siempre `429` con `Retry-After: 3` en cualquiera de los tres endpoints.
+
+### GET movimientos
+
+Parámetros implementados:
+
+- `desde` y `hasta` obligatorios y válidos, con un máximo de 31 días entre ambos;
+- `texto` opcional, vacío o con un mínimo de tres caracteres;
+- `cursor` opaco en base64url;
+- `limite` entre 1 y 500, con valor predeterminado 100.
+
+La consulta filtra por rango inclusivo, busca sin distinguir mayúsculas en referencia y descripción, ordena por fecha e ID descendentes y devuelve `siguienteCursor`, `totalAproximado` y `consolidacionEnCurso`.
+
+El escenario `fallo-transitorio` falla únicamente el primer GET realizado bajo ese escenario. Las solicitudes normales anteriores no contaminan ese control.
+
+### POST beneficiarios
+
+Cabeceras obligatorias:
+
+- `X-CSRF-Token`, con coincidencia exacta;
+- `Idempotency-Key`, con formato UUID v4.
+
+El cuerpo se recibe como `unknown`, ignora propiedades adicionales y acumula errores para estos ocho campos:
+
+- `tipoDocumento`: `NIT`, `CC`, `CE` o `PPT`;
+- `numeroDocumento`: de 5 a 15 dígitos;
+- `nombre`: de 3 a 60 caracteres Unicode, con letras, números, espacios, `.`, `&` y `-`;
+- `codigoBanco`: uno de los 12 códigos del catálogo de §4.1;
+- `tipoCuenta`: permitido por la entidad del catálogo;
+- `numeroCuenta`: de 6 a 17 dígitos; para `DEPOSITO_ELECTRONICO`, exactamente 10 dígitos y primero `3`;
+- `correoNotificacion`: formato razonable, con `@`, dominio y sin espacios;
+- `claveDinamica`: exactamente 6 dígitos.
+
+Los errores de entrada responden `400 VALIDACION` con elementos `{campo, mensaje}`.
+
+#### Idempotencia
+
+Una clave UUID v4 conserva durante 24 horas la primera respuesta producida después de validar CSRF y el formato de la clave. El replay reproduce estado y cuerpo sin repetir la inscripción ni consumir otro intento de clave dinámica. Se guardan `400`, `409`, `422`, `423` y `201`; no se guardan `401`, `403` ni `429`. Todo replay `2xx` renueva la sesión y recibe una cabecera de vencimiento calculada para la nueva petición.
+
+A las 24 horas exactas la entrada expira y la solicitud se procesa de nuevo. Por ejemplo, un `201` expirado puede convertirse en `409` porque la cuenta ya quedó inscrita.
+
+#### Clave dinámica simulada
+
+La clave válida exportada por el mock es:
+
+```text
+123456
+```
+
+Es un **DATO SIMULADO**, no un secreto real. Para claves incorrectas de seis dígitos:
+
+- primer fallo: `422 CLAVE_DINAMICA_INVALIDA`, `intentosRestantes: 2`;
+- segundo fallo: `422 CLAVE_DINAMICA_INVALIDA`, `intentosRestantes: 1`;
+- tercer fallo: `423 TOKEN_BLOQUEADO`;
+- intentos posteriores: `423 TOKEN_BLOQUEADO`, incluso con la clave correcta.
+
+Una validación correcta antes del bloqueo reinicia el contador de fallos, que es el comportamiento adoptado para intentos consecutivos.
+
+#### Duplicados e IDs
+
+Un duplicado se define exclusivamente por `codigoBanco|tipoCuenta|numeroCuenta`.
+
+El estado inicial siembra esta cuenta válida para representar literalmente el ejemplo contractual:
+
+```text
+BEN-70311 | banco 0101 | AHORROS | cuenta 9876543210
+```
+
+Una inscripción de esa cuenta devuelve `409 BENEFICIARIO_EXISTENTE` con `BEN-70311`. La primera cuenta nueva recibe `BEN-77120`; las siguientes reciben `BEN-77121`, `BEN-77122`, etc. Una alta exitosa queda `PENDIENTE_ACTIVACION` y `activoDesde` es el instante de la solicitud más 30 minutos, en ISO 8601 con zona `-05:00`.
 
 ## Escenarios
 
-Se activan con `?escenario=<nombre>`. La redirección de `/` a `/cuentas/CC-0001-4471/movimientos` conserva el parámetro, así que las dos formas de URL funcionan. El escenario se lee de la URL al enviar cada solicitud.
+Se activan con `?escenario=<nombre>`. Un valor ausente o desconocido equivale a `normal`.
 
-| Escenario | URL | Qué se ve |
-|---|---|---|
-| `normal` | `/?escenario=normal` (o sin parámetro) | Tabla con la primera página de movimientos. |
-| `carga` | `/?escenario=carga` | Estado de carga durante 8 s y luego los datos. |
-| `vacio` | `/?escenario=vacio` | Estado vacío: el rango no tiene movimientos. |
-| `consolidacion` | `/?escenario=consolidacion` | Datos sin el 19 de noviembre y aviso de consolidación en curso. |
-| `parametro-invalido` | `/?escenario=parametro-invalido` | Error 400 `PARAMETRO_INVALIDO`. |
-| `sesion-vencida` | `/?escenario=sesion-vencida` | Error 401 `SESION_VENCIDA`, con enlace al portal. |
-| `sin-permiso` | `/?escenario=sin-permiso` | Error 403 `SIN_PERMISO_CUENTA`. |
-| `limite` | `/?escenario=limite` | Error 429 `LIMITE_EXCEDIDO`; el botón "Reintentar" queda deshabilitado con cuenta regresiva (3 s). |
-| `no-disponible` | `/?escenario=no-disponible` | Error 503 `SERVICIO_NO_DISPONIBLE`, con "Reintentar". |
-| `fallo-transitorio` | `/?escenario=fallo-transitorio` | La primera solicitud falla con 503; "Reintentar" la resuelve. |
+| Escenario | Comportamiento |
+|---|---|
+| `normal` | Respuesta normal. |
+| `carga` | GET movimientos espera 8 s antes de entregar los datos. |
+| `vacio` | GET devuelve una página sin movimientos. |
+| `consolidacion` | GET excluye el 19 de noviembre e informa cierre en curso. |
+| `parametro-invalido` | GET responde `400 PARAMETRO_INVALIDO`. |
+| `sesion-vencida` | Cualquiera de los tres endpoints responde `401 SESION_VENCIDA`. |
+| `sin-permiso` | GET responde `403 SIN_PERMISO_CUENTA`. |
+| `limite` | Cualquiera de los tres endpoints responde `429`, con `Retry-After: 3`. |
+| `no-disponible` | GET responde `503 SERVICIO_NO_DISPONIBLE`. |
+| `fallo-transitorio` | El primer GET bajo el escenario responde `503`; el siguiente funciona. |
 
-Ejemplo completo: `http://localhost:4200/?escenario=vacio`.
+Ejemplo: `http://localhost:4200/?escenario=vacio`.
 
-## Generación de los datos
+## Estados de la pantalla
 
-- Semilla fija `20261120` (PRNG `mulberry32`): la misma semilla produce siempre los mismos movimientos.
-- Total: 50.000 movimientos, del 1 al 20 de noviembre de 2026.
-- Composición exacta: 42.500 créditos aplicados, 7.000 débitos aplicados y 500 reversados (85 %, 14 % y 1 %).
-- El día 15 tiene 4.000 movimientos.
-- Los 5 movimientos de ejemplo del enunciado se incluyen con sus valores originales y descuentan de la composición de su tipo y día. El saldo posterior se recalcula con `BigInt`, sin `Number`, con saldo inicial `100000000.00` COP.
-- El generador se carga con `import()` dinámico en la primera solicitud.
+La pantalla conserva los textos contractuales y comunica qué ocurre, la completitud y la acción disponible:
 
-## Verificación de la Parte 1
+- carga: pide esperar, indica que la consulta no terminó y que aún no hay datos;
+- éxito completo: confirma que la lista está completa y ofrece `Volver a consultar`;
+- éxito paginado: informa que la lista está incompleta y ofrece actualizar los resultados disponibles;
+- vacío: confirma que la consulta terminó sin resultados y ofrece `Volver a consultar`;
+- consolidación: advierte que la lista puede estar incompleta, pide volver después de las 00:30 y ofrece la acción;
+- error: conserva las acciones específicas de volver al portal, esperar, contactar o reintentar.
 
-Resultado de la tarea 27 (verificación final). Comandos probados: `npm test` y `npm run build`.
+`Volver a consultar` ejecuta `MovimientosStore.reintentar()` y repite la última consulta. No se presenta como “Cargar más” porque no combina páginas.
 
-| # | Comprobación | Resultado |
-|---|---|---|
-| 1 | `npm test` | Pasa con código 0: 30 archivos y 218 pruebas. No hay `it.skip`, `xit`, `fit`, `describe.skip`, `xdescribe`, `fdescribe` ni `.only` en `src/`. |
-| 2 | `npm run build` | Código 0, sin warnings ni errores de presupuesto. |
-| 3 | Tamaño gzip del paquete inicial | `index.html` referencia un solo `.js` (`main-*.js`): 247.076 bytes sin comprimir, 76.133 bytes (76,1 kB) con `GZipStream` en nivel óptimo. Cumple el máximo de 200 kB. Los chunks diferidos (página, generador, enrutador) no cuentan. El presupuesto de `angular.json` está en 260 kB (aviso) y 300 kB (error), no en 150/200 kB como pide R1.5. La razón está en "Presupuesto del paquete inicial". |
-| 4 | `index.html` generado | `dist/prueba-tecnica-ias/browser/index.html` no tiene `<script>` ni `<style>` en línea. Solo `<script src>` y `<link rel="stylesheet">`. |
-| 5 | Búsquedas de texto en `src/app` | Sin coincidencias de `: any`, `<any>`, `as any`, `innerHTML`, `outerHTML`, `bypassSecurity`, `eval(`, `new Function`, `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `Math.random`. `Authorization` aparece solo en `http-movimientos.gateway.spec.ts` y `mock-api.interceptor.spec.ts`, en pruebas que verifican su ausencia. `console.` solo aparece en `src/main.ts` (`console.error` al fallar el arranque, fuera de `src/app` y sin datos de movimientos). `undefined` aparece como tipo solo en la entrada opcional `cuentaId` de `MovimientosPage` y en tipos internos de `mock-api` (cabeceras y parámetros de consulta ausentes); ningún contrato del dominio, de los puertos ni del mapper lo usa. En el resto son comparaciones y pruebas que verifican que no se devuelve `undefined`. Corrección aplicada: se eliminó `src/app/app.css` (vacío) y su `styleUrl` en `app.ts`, porque R8.4 prohíbe estilos en el decorador. |
-| 6 | Reglas hexagonales (`Select-String` sobre `src/app`) | 0 violaciones en `domain/` (sin `application`, `adaptadores`, `@angular`, `rxjs`), `application/` (sin `adaptadores`, `@angular/common/http`, `api-contracts`), `adaptadores/entrada/ui/` (sin `@angular/common/http`, `adaptadores/salida`, `api-contracts`, `mock-api`), `adaptadores/salida/` (sin `adaptadores/entrada`, `mock-api`) y `mock-api/` (sin `application`, `adaptadores`). `mock-api` se importa solo desde `app.config.ts`. |
-| 7 | `package.json` | `git` no está disponible (no es un repositorio), así que no hay `git diff`. Se revisó el archivo: `dependencies` y `devDependencies` son las de la plantilla de Angular CLI con Vitest y jsdom, sin paquetes añadidos. El único cambio conocido es el script `test`: `ng test --no-watch`. Esta comparación es por inspección, no por diferencia automática. |
-| 8 | Escenarios en navegador | **Pendiente de revisión manual.** No se abrió el navegador. Cubren los escenarios las pruebas de página con gateway falso y las de la API simulada, pero no la integración visual con `npm start`: `normal`, `carga`, `vacio`, `consolidacion`, `parametro-invalido`, `sesion-vencida`, `sin-permiso`, `limite`, `no-disponible`, `fallo-transitorio` (y reintento exitoso). |
-| 9 | Contraste y teclado | **Pendiente de revisión manual.** Los valores de contraste están anotados como comentarios en `src/styles.css`; no se recalcularon. Falta comprobar con Tab el recorrido de botón y enlace con foco visible, y el diseño a 768 px. |
-| 10 | Requisitos R1–R12 contra pruebas | Ver limitaciones abajo. |
+## Generación de movimientos
 
-Comprobaciones adicionales hechas por texto: `strict: true` en `tsconfig.json`; `lang="es"`, `<title>` y CSP en `src/index.html`; `inlineCritical: false` en `angular.json`; `withFetch()` en `app.config.ts`; ninguna plantilla ni componente usa `style=`, `styles:` ni URLs externas; `leerTokenCsrf` no se invoca desde la pantalla.
+- Semilla fija `20261120` con PRNG `mulberry32`.
+- 50.000 movimientos entre el 1 y el 20 de noviembre de 2026.
+- Composición exacta: 42.500 créditos aplicados, 7.000 débitos aplicados y 500 reversados.
+- El día 15 contiene 4.000 movimientos.
+- Los cinco movimientos de muestra conservan sus saldos `saldoPosterior` literales. Los montos de movimientos generados se concilian de forma determinista dentro de los rangos permitidos; el saldo se calcula con `BigInt`, sin convertir montos a `Number`.
+- El generador se carga con `import()` en la primera solicitud GET de movimientos.
 
-### Requisitos sin prueba automática (limitaciones de la verificación)
+## Arquitectura
 
-- R1.5: el presupuesto de `angular.json` difiere del literal (260/300 kB). El tamaño gzip sí cumple (76,1 kB).
-- R1.8: verificado por inspección, no con `git diff`.
-- R8.1, R8.3, R8.4, R8.5: verificados con búsqueda de texto y revisión del `index.html` generado, sin prueba automática.
-- R9.3, R9.4, R9.9, R9.10, R9.13: contraste, foco visible, orden de tabulación, ausencia de scroll horizontal a 768 px y foco automático requieren revisión manual en el navegador. No hay axe ni pruebas E2E en esta parte.
-- R9.5 y R9.6: las pruebas comprueban que existe `role="status"` en el primer render. No se probó el anuncio con un lector de pantalla.
-- R12.1 a R12.4: se apoyan en el diseño y en pruebas unitarias (por ejemplo, temporizadores al destruir la página). No se midió rendimiento ni memoria.
-- Escenarios con `npm start` (comprobación 8): pendientes de revisión manual.
+Arquitectura hexagonal por feature, con Angular en los adaptadores y funciones sin Angular para el mock:
+
+```text
+src/app/
+  api-contracts/                    DTO del contrato
+  core/config/, core/csrf/          configuración y lector del meta CSRF
+  features/movimientos/
+    domain/                         tipos y errores de dominio
+    application/                    caso de uso y puerto de salida
+    adaptadores/entrada/ui/         página, store y componentes
+    adaptadores/salida/http/        gateway, mapper y errores HTTP
+  mock-api/
+    estado-simulacion.ts            estado por interceptor y operaciones
+    enrutador.ts                    reconocimiento y políticas comunes
+    handlers/                       lógica de los tres endpoints
+    generador/                      datos deterministas
+test/
+  app/                              suites separadas; replica el árbol de src/app/
+  fixtures/                         helpers compartidos por las pruebas
+```
+
+Las pruebas importan producción mediante `@app/*` y los helpers de `test/fixtures/` mediante `@testing/*`; todo el código de prueba queda fuera de `src/`.
+
+TypeScript usa `strict: true`. El código no usa `any`, almacenamiento persistente del navegador, `innerHTML`, `eval` ni dependencias nuevas.
+
+## Limitaciones vigentes
+
+- La UI solo consume el GET de movimientos; los POST están implementados y probados en la API simulada, pero no tienen pantalla en esta parte.
+- La pantalla usa un rango fijo del 1 al 20 de noviembre de 2026 y muestra la primera página; no hay búsqueda ni paginación visible.
+- `saldoPosterior` forma parte del modelo, pero no se muestra en la tabla.
+- El mock no ejercita red, TLS, cabeceras de un servidor real ni una cookie `HttpOnly` real.
+- La revisión manual en navegadores, la medición de rendimiento y una auditoría automática de accesibilidad siguen fuera de esta verificación.
+
+## Verificación final
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | Código 0: 31 archivos y 281 pruebas. |
+| `npm run build` | Código 0, sin warnings ni errores de presupuesto. |
+| Paquete inicial | 253,36 kB sin comprimir; transferencia estimada 69,35 kB. |
+| Dependencias | Sin cambios. |
+| Persistencia del navegador | Ninguna. |
+| TypeScript | Estricto, sin `any`. |
+
+El presupuesto Angular sigue en 260 kB para advertencia y 300 kB para error sobre el tamaño sin comprimir. El requisito de 200 kB se interpreta sobre el JavaScript inicial comprimido; la transferencia estimada está por debajo de ese valor.
