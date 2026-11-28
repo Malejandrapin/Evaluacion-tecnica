@@ -9,4 +9,11 @@ export const routes: Routes = [
         (m) => m.MovimientosPage,
       ),
   },
+  {
+    path: 'beneficiarios',
+    loadChildren: () =>
+      import('./features/beneficiarios/adaptadores/entrada/beneficiarios.routes').then(
+        (modulo) => modulo.BENEFICIARIOS_ROUTES,
+      ),
+  },
 ];

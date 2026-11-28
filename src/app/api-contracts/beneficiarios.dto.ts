@@ -1,22 +1,17 @@
-export type TipoDocumentoDto = 'NIT' | 'CC' | 'CE' | 'PPT';
-export type TipoCuentaDto = 'AHORROS' | 'CORRIENTE' | 'DEPOSITO_ELECTRONICO';
+import type { DatosBeneficiario } from '../features/beneficiarios/domain/beneficiario';
 
-export interface InscribirBeneficiarioRequestDto {
-  tipoDocumento: TipoDocumentoDto;
-  numeroDocumento: string;
-  nombre: string;
-  codigoBanco: string;
-  tipoCuenta: TipoCuentaDto;
-  numeroCuenta: string;
-  correoNotificacion: string;
-  claveDinamica: string;
-}
+export type TipoDocumentoDto = DatosBeneficiario['tipoDocumento'];
+export type TipoCuentaDto = DatosBeneficiario['tipoCuenta'];
+
+export type InscribirBeneficiarioRequestDto = DatosBeneficiario;
 
 export interface BeneficiarioInscritoDto {
   beneficiarioId: string;
   estado: 'PENDIENTE_ACTIVACION';
   activoDesde: string;
 }
+
+export type RenovarSesionRequestDto = Record<string, never>;
 
 export interface ErrorCampoDto {
   campo: string;

@@ -1,0 +1,184 @@
+<main class="pagina-beneficiarios">
+  <header class="pagina-beneficiarios__cabecera">
+    <h1>Inscripción de beneficiario</h1>
+    <p>Registre una cuenta de tercero para realizarle pagos. Los campos marcados son obligatorios.</p>
+  </header>
+
+  @if (mensajeEnvio(); as mensaje) {
+    <p class="formulario-beneficiario__error-envio" role="alert">{{ mensaje }}</p>
+  }
+  @if (enviado()) {
+    <section class="formulario-beneficiario__exito" aria-labelledby="titulo-exito" role="status">
+      <h2 id="titulo-exito">Inscripción recibida</h2>
+      <p>El beneficiario {{ beneficiarioId() }} quedó pendiente de activación. Podrá recibir pagos en 30 minutos.</p>
+    </section>
+  }
+
+  <form class="formulario-beneficiario" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+    <fieldset [disabled]="enviando() || resultadoDesconocido() || tokenBloqueado() || enviado()">
+      <legend>Datos del titular</legend>
+      <div class="formulario-beneficiario__rejilla">
+        <div class="campo">
+          <label for="tipoDocumento">Tipo de documento <span aria-hidden="true">*</span></label>
+          <select id="tipoDocumento" formControlName="tipoDocumento" required
+            [attr.aria-invalid]="mostrarError('tipoDocumento') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('tipoDocumento') ? 'error-tipoDocumento' : null">
+            <option value="">Seleccione un tipo</option>
+            <option value="NIT">NIT</option>
+            <option value="CC">Cédula de ciudadanía (CC)</option>
+            <option value="CE">Cédula de extranjería (CE)</option>
+            <option value="PPT">Permiso por protección temporal (PPT)</option>
+          </select>
+          @if (mostrarError('tipoDocumento')) {
+            <span class="campo__error" id="error-tipoDocumento">Seleccione un tipo de documento válido.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="numeroDocumento">Número de documento <span aria-hidden="true">*</span></label>
+          <input id="numeroDocumento" type="text" inputmode="numeric" autocomplete="off" maxlength="15"
+            formControlName="numeroDocumento" required
+            [attr.aria-invalid]="mostrarError('numeroDocumento') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('numeroDocumento') ? 'ayuda-numeroDocumento error-numeroDocumento' : 'ayuda-numeroDocumento'">
+          <span class="campo__ayuda" id="ayuda-numeroDocumento">Entre 5 y 15 dígitos, sin puntos ni espacios.</span>
+          @if (mostrarError('numeroDocumento')) {
+            <span class="campo__error" id="error-numeroDocumento">Ingrese entre 5 y 15 dígitos.</span>
+          }
+        </div>
+
+        <div class="campo campo--ancho">
+          <label for="nombre">Nombre o razón social <span aria-hidden="true">*</span></label>
+          <input id="nombre" type="text" autocomplete="off" formControlName="nombre" required
+            [attr.aria-invalid]="mostrarError('nombre') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('nombre') ? 'ayuda-nombre error-nombre' : 'ayuda-nombre'">
+          <span class="campo__ayuda" id="ayuda-nombre">De 3 a 60 caracteres: letras, números, espacios, punto, &amp; o guion.</span>
+          @if (mostrarError('nombre')) {
+            <span class="campo__error" id="error-nombre">Revise el nombre y use solo los caracteres permitidos.</span>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset [disabled]="enviando() || resultadoDesconocido() || tokenBloqueado() || enviado()">
+      <legend>Datos de la cuenta</legend>
+      <div class="formulario-beneficiario__rejilla">
+        <div class="campo campo--ancho">
+          <label for="codigoBanco">Entidad financiera <span aria-hidden="true">*</span></label>
+          <select id="codigoBanco" formControlName="codigoBanco" required (change)="cambioBanco()"
+            [attr.aria-invalid]="mostrarError('codigoBanco') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('codigoBanco') ? 'error-codigoBanco' : null">
+            <option value="">Seleccione una entidad</option>
+            @for (entidad of catalogo; track entidad.codigoBanco) {
+              <option [value]="entidad.codigoBanco">{{ entidad.nombre }}</option>
+            }
+          </select>
+          @if (mostrarError('codigoBanco')) {
+            <span class="campo__error" id="error-codigoBanco">Seleccione una entidad del catálogo.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="tipoCuenta">Tipo de cuenta <span aria-hidden="true">*</span></label>
+          <select id="tipoCuenta" formControlName="tipoCuenta" required (change)="cambioTipoCuenta()"
+            [attr.aria-invalid]="mostrarError('tipoCuenta') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('tipoCuenta') ? 'error-tipoCuenta' : null">
+            <option value="">Seleccione un tipo</option>
+            @for (tipo of tiposCuentaDisponibles(); track tipo) {
+              <option [value]="tipo">
+                @switch (tipo) {
+                  @case ('AHORROS') { Ahorros }
+                  @case ('CORRIENTE') { Corriente }
+                  @case ('DEPOSITO_ELECTRONICO') { Depósito electrónico }
+                }
+              </option>
+            }
+          </select>
+          @if (mostrarError('tipoCuenta')) {
+            <span class="campo__error" id="error-tipoCuenta">Seleccione un tipo permitido para la entidad.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="numeroCuenta">Número de cuenta <span aria-hidden="true">*</span></label>
+          <input id="numeroCuenta" type="text" inputmode="numeric" autocomplete="off" maxlength="17"
+            formControlName="numeroCuenta" required
+            [attr.aria-invalid]="mostrarError('numeroCuenta') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('numeroCuenta') ? 'ayuda-numeroCuenta error-numeroCuenta' : 'ayuda-numeroCuenta'">
+          <span class="campo__ayuda" id="ayuda-numeroCuenta">
+            @if (form.controls.tipoCuenta.value === 'DEPOSITO_ELECTRONICO') {
+              10 dígitos y comienza por 3.
+            } @else {
+              Entre 6 y 17 dígitos.
+            }
+          </span>
+          @if (mostrarError('numeroCuenta')) {
+            <span class="campo__error" id="error-numeroCuenta">Ingrese un número válido para el tipo de cuenta.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="confirmacionNumeroCuenta">Confirme el número de cuenta <span aria-hidden="true">*</span></label>
+          <input id="confirmacionNumeroCuenta" type="text" inputmode="numeric" autocomplete="off" maxlength="17"
+            formControlName="confirmacionNumeroCuenta" required
+            [attr.aria-invalid]="mostrarErrorConfirmacion() ? 'true' : null"
+            [attr.aria-describedby]="mostrarErrorConfirmacion() ? 'ayuda-confirmacion error-confirmacion' : 'ayuda-confirmacion'">
+          <span class="campo__ayuda" id="ayuda-confirmacion">Vuelva a escribir el número para verificarlo.</span>
+          @if (mostrarErrorConfirmacion()) {
+            <span class="campo__error" id="error-confirmacion">
+              @if (form.hasError('cuentasNoCoinciden')) {
+                Los números de cuenta no coinciden.
+              } @else {
+                Confirme el número de cuenta.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="campo campo--ancho">
+          <label for="correoNotificacion">Correo de notificación <span aria-hidden="true">*</span></label>
+          <input id="correoNotificacion" type="email" autocomplete="email" maxlength="254"
+            formControlName="correoNotificacion" required
+            [attr.aria-invalid]="mostrarError('correoNotificacion') ? 'true' : null"
+            [attr.aria-describedby]="mostrarError('correoNotificacion') ? 'error-correoNotificacion' : null">
+          @if (mostrarError('correoNotificacion')) {
+            <span class="campo__error" id="error-correoNotificacion">Ingrese un correo electrónico válido.</span>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset [disabled]="enviando() || resultadoDesconocido() || tokenBloqueado() || enviado()">
+      <legend>Autorización</legend>
+      <div class="campo campo--clave">
+        <label for="claveDinamica">Clave dinámica <span aria-hidden="true">*</span></label>
+        <input id="claveDinamica" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+          formControlName="claveDinamica" required
+          [attr.aria-invalid]="mostrarError('claveDinamica') ? 'true' : null"
+          [attr.aria-describedby]="mostrarError('claveDinamica') ? 'ayuda-claveDinamica error-claveDinamica' : 'ayuda-claveDinamica'">
+        <span class="campo__ayuda" id="ayuda-claveDinamica">Digite los 6 dígitos del token físico al momento de enviar.</span>
+        @if (mostrarError('claveDinamica')) {
+          <span class="campo__error" id="error-claveDinamica">La clave debe contener exactamente 6 dígitos.</span>
+        }
+      </div>
+    </fieldset>
+
+    @if (resultadoDesconocido()) {
+      <p class="formulario-beneficiario__aviso">
+        Para evitar una inscripción duplicada, los datos quedan bloqueados hasta confirmar el resultado del mismo envío.
+      </p>
+    }
+    <button class="btn" type="submit" [disabled]="enviando() || enviado() || tokenBloqueado()">
+      @if (enviando()) {
+        Enviando inscripción…
+      } @else if (resultadoDesconocido()) {
+        Reintentar de forma segura
+      }       @else if (tokenBloqueado()) {
+        Token bloqueado
+      } @else if (enviado()) {
+        Inscripción completada
+      } @else {
+        Inscribir beneficiario
+      }
+    </button>
+  </form>
+</main>

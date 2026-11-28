@@ -196,6 +196,161 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Navegación compartida */
+.navegacion-principal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 0;
+}
+
+.navegacion-principal a {
+  color: var(--color-primario);
+  font-weight: 600;
+}
+
+/* Inscripción de beneficiario */
+.pagina-beneficiarios {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.pagina-beneficiarios__cabecera {
+  margin-bottom: 1.5rem;
+}
+
+.pagina-beneficiarios__cabecera h1,
+.formulario-beneficiario__exito h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+.pagina-beneficiarios__cabecera p,
+.formulario-beneficiario__exito p {
+  margin: 0;
+}
+
+.formulario-beneficiario {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.formulario-beneficiario fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 1.25rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: 6px;
+}
+
+.formulario-beneficiario legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+
+.formulario-beneficiario__rejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+
+.campo--ancho {
+  grid-column: 1 / -1;
+}
+
+.campo--clave {
+  max-width: 26rem;
+}
+
+.campo label {
+  font-weight: 600;
+}
+
+.campo input,
+.campo select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  font: inherit;
+  color: var(--color-texto);
+  background: var(--color-superficie);
+  border: 1px solid #687386;
+  border-radius: 4px;
+}
+
+.campo input[aria-invalid='true'],
+.campo select[aria-invalid='true'] {
+  border: 2px solid var(--color-error);
+}
+
+.campo__ayuda {
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+
+.campo__error {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.formulario-beneficiario__error-envio,
+.formulario-beneficiario__aviso,
+.formulario-beneficiario__exito {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 4px;
+}
+
+.formulario-beneficiario__error-envio {
+  color: var(--color-texto);
+  background: #fdecee;
+  border-color: var(--color-error);
+}
+
+.formulario-beneficiario__aviso {
+  background: #fff6e0;
+  border-color: #8a5a00;
+}
+
+.formulario-beneficiario__exito {
+  background: #e6f4ea;
+  border-color: var(--color-exito);
+}
+
+.formulario-beneficiario fieldset:disabled {
+  opacity: 0.75;
+}
+
+@media (max-width: 768px) {
+  .navegacion-principal {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .pagina-beneficiarios {
+    padding: 1rem;
+  }
+
+  .formulario-beneficiario__rejilla {
+    grid-template-columns: 1fr;
+  }
+
+  .campo--ancho {
+    grid-column: auto;
+  }
+}
 /* Página de movimientos (layout) */
 .pagina-movimientos {
   display: block;

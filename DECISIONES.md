@@ -7,9 +7,10 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
 | S-02 | Los datos simulados pueden convivir únicamente en memoria durante la sesión de la página. | La lista de requisitos no pide persistir beneficiarios ni sesiones entre recargas; además, evita afirmar una seguridad que el navegador no puede ofrecer. | Añadiríamos persistencia real y acordaríamos la política de cifrado, caducidad y limpieza. |
 | S-03 | Angular 22 estaba disponible y era la tecnología esperada por el proyecto generado. | Ya estaba configurado en `package.json` y el reto solicita una aplicación Angular. | Actualizar o migraríamos el proyecto a la versión que imponga el evaluador, verificando APIs y pruebas. |
 | S-04 | La cuenta activa es `CC-0001-4471` y el rango visible es del 1 al 20 de noviembre de 2026. | Es el dato indicado en el README y coincide con los valores por defecto de la consulta. | Cambiaríamos la configuración inicial y añadiríamos selección de cuenta/rango si el enunciado lo exigiera. |
-| S-05 | “200 kB” del paquete se interpreta como JavaScript inicial transferido y no como el tamaño de todos los recursos sin comprimir. | El build produce 69,35 kB estimados transferidos, pero el paquete sin comprimir reporta 253,36 kB. | Ajustaríamos visualización, caché o carga diferida hasta cumplir la métrica exacta que evaluara el reto. |
+| S-05 | “200 kB” del paquete se interpreta como JavaScript inicial transferido y no como el tamaño de todos los recursos sin comprimir. | El build produce 71,67 kB de JavaScript inicial estimados transferidos, aunque el total inicial sin comprimir es 268,85 kB y supera el warning de 260 kB. | Ajustaríamos visualización, caché o carga diferida hasta cumplir la métrica exacta que evaluara el reto. |
 | S-06 | El escenario se activa mediante `?escenario=<nombre>` y no requiere una pantalla administrativa. | Es la forma documentada en el README y permite probar casos sin ampliar la interfaz. | Crearíamos una UI de selección o una fuente de configuración externa según el contrato acordado. |
 | S-07 | Las fechas del mock se controlan con el reloj de la máquina durante las pruebas, pero se pueden interceptar con `Date` falso. | Permite probar vencimiento e idempotencia sin esperas reales de horas. | Usaríamos un reloj inyectado o pruebas temporales coordinadas con el entorno. |
+| S-08 | La URL del portal para reautenticación es `/`, porque el reto no proporciona una URL de producción. | El cliente requiere una navegación completa al detectar `401 SESION_VENCIDA`; el valor actual es un placeholder local. | Configuraríamos la URL oficial por ambiente sin almacenar ni transportar credenciales desde la SPA. |
 
 ## Decisiones
 
@@ -273,7 +274,7 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
   - Prettier solo: puede ordenar formato, pero no detecta errores de lógica.
   - Sin lint, usando build, TypeScript estricto y Vitest como verificaciones principales.
 - **Decisión:** Dejar lint fuera y no cambiar las dependencias del proyecto.
-- **Por qué:** El README confirma que no había lint configurado y la entrega ya podía compilar y ejecutarse con 281 pruebas.
+- **Por qué:** El README confirma que no había lint configurado y la entrega ya podía compilar y ejecutarse con 290 pruebas.
 - **Consecuencias y trade-offs:** Gano rapidez y un diff limpio; acepto menos revisión automática de convenciones.
 - **Dónde se ve:** [package.json](./package.json), scripts `build` y `test`.
 
@@ -289,15 +290,75 @@ Inicio: 18:51 · Fin de la Parte 1: 19:31 · Fin: 20:59
 - **Consecuencias y trade-offs:** Gano mensajes y acciones consistentes; añado archivos de mapper y clasificación de errores.
 - **Dónde se ve:** [src/app/features/movimientos/adaptadores/salida/http/http-movimientos.gateway.ts](./src/app/features/movimientos/adaptadores/salida/http/http-movimientos.gateway.ts) y [src/app/features/movimientos/adaptadores/salida/http/](./src/app/features/movimientos/adaptadores/salida/http/).
 
+### D-24 Construir inscripción con puertos y adaptadores por feature
+- **Tema:** arquitectura
+- **Contexto:** La pantalla debe validar reglas de beneficiarios y llamar el POST sin acoplar la vista al transporte HTTP.
+- **Alternativas consideradas:**
+  - Resolver el POST desde el componente: menos archivos, pero mezcla estado de formulario, sesión y red.
+  - Añadir un servicio global sin puerto: simplifica DI, pero dificulta sustituir el transporte y probar el flujo aislado.
+  - Separar dominio, caso de uso, puerto y adaptador HTTP dentro de `features/beneficiarios`.
+- **Decisión:** Replicar el patrón hexagonal ya aplicado a Movimientos y cargar el adaptador dentro de la ruta diferida.
+- **Por qué:** Las reglas del catálogo son puras y reutilizables por el mock; el contrato HTTP queda aislado y la feature no aumenta el código de ejecución inicial.
+- **Consecuencias y trade-offs:** Gano límites claros y pruebas con gateway falso; acepto una estructura más extensa que un único componente.
+- **Dónde se ve:** [src/app/features/beneficiarios/](./src/app/features/beneficiarios/) y [src/app/features/beneficiarios/adaptadores/entrada/beneficiarios.routes.ts](./src/app/features/beneficiarios/adaptadores/entrada/beneficiarios.routes.ts).
+
+### D-25 Mantener los datos del beneficiario solo en memoria
+- **Tema:** seguridad
+- **Contexto:** El documento y el número de cuenta son datos protegidos y no deben persistir en el equipo compartido.
+- **Alternativas consideradas:**
+  - `localStorage`, `sessionStorage` o IndexedDB: sobreviven navegación o recarga, pero incumplen la política de datos protegidos.
+  - Estado compartido persistente entre rutas: evita reingreso, pero extiende innecesariamente la vida de los datos.
+  - Mantener el formulario en memoria durante su montaje y limpiarlo al éxito o destrucción.
+- **Decisión:** No persistir los campos; conservar el formulario en memoria para que ir a buscar el token no pierda lo digitado.
+- **Por qué:** Resuelve la pausa física del tesorero sin dejar documento ni cuenta en almacenamiento del navegador.
+- **Consecuencias y trade-offs:** Gano una vida acotada para datos sensibles; si recarga o navega fuera de la pantalla, deberá volver a ingresarlos.
+- **Dónde se ve:** [src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.ts](./src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.ts) y su plantilla.
+
+### D-26 Renovar sesión y rotar CSRF antes de inscribir
+- **Tema:** seguridad
+- **Contexto:** La sesión puede vencer mientras el tesorero completa el formulario y CSRF puede rotar.
+- **Alternativas consideradas:**
+  - Enviar directamente el POST con el token inicial: falla si el token rotó o la sesión venció.
+  - Mantener una solicitud periódica en segundo plano: genera tráfico y puede renovar una sesión mientras el usuario no está presente.
+  - Renovar al enviar, reemplazar el token en memoria y después ejecutar el POST; redirigir en `401`.
+- **Decisión:** Renovar una sola vez al momento de enviar y mantener el token CSRF vigente en un store en memoria.
+- **Por qué:** Confirma la sesión cerca de la operación protegida y respeta que la SPA nunca lea ni envíe `Authorization`.
+- **Consecuencias y trade-offs:** Gano token actualizado y un fallo de sesión explícito; el submit agrega una petición secuencial y la URL del portal se configura por ambiente.
+- **Dónde se ve:** [src/app/core/csrf/token-csrf.store.ts](./src/app/core/csrf/token-csrf.store.ts), [src/app/core/session/portal-redirector.ts](./src/app/core/session/portal-redirector.ts) y el gateway HTTP de beneficiarios.
+
+### D-27 Reutilizar la misma clave en reintentos inciertos
+- **Tema:** seguridad
+- **Contexto:** Un timeout o una respuesta de red perdida no revela si el servidor ya inscribió al beneficiario.
+- **Alternativas consideradas:**
+  - Crear un UUID nuevo en cada clic: puede convertir el reintento en una segunda inscripción.
+  - Reintentar automáticamente: oculta el resultado al usuario y puede competir con una petición aún en curso.
+  - Guardar payload y UUID en memoria; bloquear la edición y ofrecer reintento manual con la misma clave.
+- **Decisión:** Ignorar doble clic; si la respuesta es incierta, retener la carga exacta y reutilizar el UUID v4 original.
+- **Por qué:** Coincide con la idempotencia de 24 horas del servidor y no intenta deduplicar mediante almacenamiento local de datos sensibles.
+- **Consecuencias y trade-offs:** Gano seguridad ante reintentos; tras un cierre o recarga no se restaura el formulario y el usuario debe verificar el resultado con el banco.
+- **Dónde se ve:** [src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.ts](./src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.ts) y [test/app/features/beneficiarios/](./test/app/features/beneficiarios/).
+
+### D-28 Validar con controles asociados y mensajes accesibles
+- **Tema:** pruebas
+- **Contexto:** La pantalla contiene datos sensibles, errores de campo, estado de envío y una operación financiera protegida.
+- **Alternativas consideradas:**
+  - Mensajes solo visuales o validación nativa del navegador: no garantiza asociaciones programáticas ni resultados uniformes entre navegadores.
+  - Añadir una librería UI: ofrece componentes listos, pero introduce dependencia y estilos extra.
+  - Formularios reactivos con etiqueta, instrucciones y errores referenciados por `aria-describedby`, más regiones de estado.
+- **Decisión:** Usar Angular Reactive Forms, campos etiquetados, foco al primer error, anuncios de estado y pruebas estructurales del DOM.
+- **Por qué:** Mantiene comportamiento explícito y accesible sin aumentar dependencias.
+- **Consecuencias y trade-offs:** Gano validación de cliente consistente y errores vinculados; una auditoría axe, lectores de pantalla y pruebas manuales en Chrome, Edge y Firefox siguen pendientes.
+- **Dónde se ve:** [src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.html](./src/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.html) y [test/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.spec.ts](./test/app/features/beneficiarios/adaptadores/entrada/ui/inscripcion.page.spec.ts).
+
 ## Lo que dejé fuera y por qué
 
 - **Backend real y persistencia de base de datos:** el alcance se presentó como API simulada dentro de Angular; construir un servidor ampliaría procesos, autenticación y despliegue sin una necesidad explícita.
 - **Cookies `HttpOnly`, `Secure` y `SameSite=Strict` reales:** JavaScript no puede crear ni leer una cookie `HttpOnly`; el mock representa el estado del servidor, no afirma un comportamiento real del navegador.
-- **Pantallas para los POST de beneficiarios y renovación:** la parte actual consume el GET de movimientos y las otras operaciones quedaron implementadas y probadas en el mock.
+- **Consulta de beneficiarios inscritos:** el reto no define el endpoint de listado; esta parte solo cubre la inscripción.
 - **Búsqueda y paginación visibles:** la solución usa el rango fijo indicado y mantiene la primera página; la API sí admite cursor por contrato.
 - **Saldo posterior en la tabla:** el dato existe en el modelo, pero no estaba definido como parte visual de la vista final.
 - **Autorización real de cuenta:** el mock contiene escenarios como `SIN_PERMISO_CUENTA`, pero no representa identidades ni roles reales.
-- **Auditoría automática de accesibilidad y revisión manual en navegadores:** no estaban verificadas por infraestructura; el README las declara fuera del alcance final.
+- **Auditoría automática axe, lectores de pantalla y revisión manual en Chrome, Edge y Firefox:** no estaban disponibles en la infraestructura; hay pruebas de estructura y asociaciones accesibles del formulario.
 - **Medición de rendimiento con perfiles reales:** se hizo build y tamaño inicial, pero no se midieron dispositivos, latencia de red ni CPU reales.
 - **Lint:** no había configuración ni script; no se introdujo solo para cumplir esta entrega.
 - **Herramientas externas, librerías nuevas o servidores adicionales:** la solución debía ser reproducible con Angular, RxJS y npm sin dependencias nuevas.

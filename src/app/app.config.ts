@@ -10,6 +10,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withFetch(), withInterceptors([mockApiInterceptor])),
-    { provide: MovimientosGateway, useClass: HttpMovimientosGateway }
-  ]
+    { provide: MovimientosGateway, useClass: HttpMovimientosGateway },
+  ],
 };

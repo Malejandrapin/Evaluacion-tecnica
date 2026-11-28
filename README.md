@@ -1,6 +1,6 @@
-# Movimientos de la cuenta y API simulada
+# Portal Empresas: movimientos y beneficiarios
 
-Aplicación Angular para consultar los movimientos de la cuenta corriente `CC-0001-4471`. Incluye una API simulada en el navegador que implementa los tres endpoints de `RETO-TECNICO.md` §4.2 y genera 50.000 movimientos de forma determinista.
+Aplicación Angular para consultar los movimientos de la cuenta corriente `CC-0001-4471` e inscribir beneficiarios. Incluye una API simulada en el navegador que implementa los tres endpoints de `RETO-TECNICO.md` §4.2 y genera 50.000 movimientos de forma determinista.
 
 ## Requisitos previos
 
@@ -29,7 +29,7 @@ npm run build
 npm test -- --include ../test/app/app.spec.ts
 ```
 
-La verificación final del cambio pasa con **31 archivos y 281 pruebas**. El build de producción también pasa sin advertencias de presupuesto. No hay lint configurado ni dependencias añadidas.
+La verificación actual pasa con **33 archivos y 290 pruebas**. No hay lint configurado ni dependencias añadidas.
 
 ## API simulada
 
@@ -163,6 +163,14 @@ BEN-70311 | banco 0101 | AHORROS | cuenta 9876543210
 
 Una inscripción de esa cuenta devuelve `409 BENEFICIARIO_EXISTENTE` con `BEN-70311`. La primera cuenta nueva recibe `BEN-77120`; las siguientes reciben `BEN-77121`, `BEN-77122`, etc. Una alta exitosa queda `PENDIENTE_ACTIVACION` y `activoDesde` es el instante de la solicitud más 30 minutos, en ISO 8601 con zona `-05:00`.
 
+## Formulario de inscripción
+
+La ruta `/beneficiarios/nuevo` muestra el formulario con catálogo de bancos, tipos de cuenta dependientes, validación de los campos del contrato y confirmación del número de cuenta. La clave dinámica se solicita al final para que el tesorero pueda dejar el formulario mientras busca su token.
+
+Al enviar, el adaptador renueva primero la sesión y guarda el CSRF rotado solo en memoria antes de ejecutar el POST. Si la sesión venció, se redirige al portal para autenticarse otra vez. Los datos no se escriben en `localStorage`, `sessionStorage` ni IndexedDB; se limpian después de un éxito o al destruir la pantalla.
+
+El envío genera un UUID v4. Un doble clic se ignora mientras hay una petición activa. Ante una respuesta de red incierta, los campos quedan bloqueados y un reintento conserva el payload exacto y la misma clave idempotente. Las respuestas definitivas de clave inválida permiten corregir la clave dinámica e iniciar una solicitud con otro UUID.
+
 ## Escenarios
 
 Se activan con `?escenario=<nombre>`. Un valor ausente o desconocido equivale a `normal`.
@@ -211,7 +219,12 @@ Arquitectura hexagonal por feature, con Angular en los adaptadores y funciones s
 ```text
 src/app/
   api-contracts/                    DTO del contrato
-  core/config/, core/csrf/          configuración y lector del meta CSRF
+  core/config/, core/csrf/, core/session/ configuración, token CSRF y redirección de sesión
+  features/beneficiarios/
+    domain/                         catálogo y validadores sin Angular
+    application/                    caso de uso y puerto de salida
+    adaptadores/entrada/ui/         formulario accesible, cargado bajo demanda
+    adaptadores/salida/http/        renovación de sesión, CSRF e idempotencia
   features/movimientos/
     domain/                         tipos y errores de dominio
     application/                    caso de uso y puerto de salida
@@ -233,21 +246,21 @@ TypeScript usa `strict: true`. El código no usa `any`, almacenamiento persisten
 
 ## Limitaciones vigentes
 
-- La UI solo consume el GET de movimientos; los POST están implementados y probados en la API simulada, pero no tienen pantalla en esta parte.
+- La pantalla Movimientos usa un rango fijo y muestra la primera página; la búsqueda y la paginación visibles están fuera de la parte actual.
 - La pantalla usa un rango fijo del 1 al 20 de noviembre de 2026 y muestra la primera página; no hay búsqueda ni paginación visible.
 - `saldoPosterior` forma parte del modelo, pero no se muestra en la tabla.
 - El mock no ejercita red, TLS, cabeceras de un servidor real ni una cookie `HttpOnly` real.
-- La revisión manual en navegadores, la medición de rendimiento y una auditoría automática de accesibilidad siguen fuera de esta verificación.
+- Las pruebas del formulario comprueban etiquetas, asociaciones de ayuda/error, foco de validación y estados. Se hizo un smoke test del alta en el navegador integrado (Chromium), pero no se ejecutó axe ni pruebas manuales en Chrome, Edge y Firefox.
 
 ## Verificación final
 
 | Comprobación | Resultado |
 |---|---|
-| `npm test` | Código 0: 31 archivos y 281 pruebas. |
-| `npm run build` | Código 0, sin warnings ni errores de presupuesto. |
-| Paquete inicial | 253,36 kB sin comprimir; transferencia estimada 69,35 kB. |
+| `npm test` | Código 0: 33 archivos y 290 pruebas. |
+| `npm run build` | Código 0; Angular advierte que el tamaño sin comprimir supera por 8,85 kB el presupuesto interno de 260 kB. |
+| Paquete inicial | JavaScript: 262,58 kB sin comprimir y 71,67 kB estimados en transferencia; inscripción diferida: 14,16 kB estimados. |
 | Dependencias | Sin cambios. |
 | Persistencia del navegador | Ninguna. |
 | TypeScript | Estricto, sin `any`. |
 
-El presupuesto Angular sigue en 260 kB para advertencia y 300 kB para error sobre el tamaño sin comprimir. El requisito de 200 kB se interpreta sobre el JavaScript inicial comprimido; la transferencia estimada está por debajo de ese valor.
+El presupuesto Angular sigue en 260 kB para advertencia y 300 kB para error sobre el tamaño inicial sin comprimir. El paquete JavaScript inicial estimado en transferencia (71,67 kB) queda bajo el requisito de 200 kB comprimidos.

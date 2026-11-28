@@ -4,6 +4,7 @@ import type {
   TipoCuentaDto,
   TipoDocumentoDto,
 } from '../../api-contracts/beneficiarios.dto';
+import { CATALOGO_TIPOS_CUENTA } from '../../features/beneficiarios/domain/catalogo-entidades';
 import {
   buscarBeneficiario,
   CLAVE_DINAMICA_SIMULADA,
@@ -33,23 +34,7 @@ const CORREO_RAZONABLE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TIPOS_DOCUMENTO: readonly TipoDocumentoDto[] = ['NIT', 'CC', 'CE', 'PPT'];
 const TIPOS_CUENTA: readonly TipoCuentaDto[] = ['AHORROS', 'CORRIENTE', 'DEPOSITO_ELECTRONICO'];
 
-export const CATALOGO_TIPOS_CUENTA: ReadonlyMap<string, readonly TipoCuentaDto[]> = new Map<
-  string,
-  readonly TipoCuentaDto[]
->([
-  ['0101', ['AHORROS', 'CORRIENTE']],
-  ['0102', ['AHORROS', 'CORRIENTE']],
-  ['0103', ['AHORROS', 'CORRIENTE']],
-  ['0104', ['AHORROS', 'CORRIENTE']],
-  ['0105', ['AHORROS', 'CORRIENTE']],
-  ['0106', ['AHORROS']],
-  ['0107', ['AHORROS']],
-  ['0108', ['AHORROS']],
-  ['0109', ['AHORROS', 'CORRIENTE']],
-  ['0110', ['AHORROS', 'CORRIENTE']],
-  ['0201', ['DEPOSITO_ELECTRONICO']],
-  ['0202', ['DEPOSITO_ELECTRONICO']],
-]);
+export { CATALOGO_TIPOS_CUENTA };
 
 export interface SolicitudBeneficiarios {
   readonly cabeceras: Readonly<Record<string, string | undefined>>;
@@ -120,7 +105,8 @@ export function validarBeneficiario(cuerpo: unknown): ResultadoValidacion {
   if (nombre === null) {
     errores.push({
       campo: 'nombre',
-      mensaje: 'Debe tener de 3 a 60 caracteres y usar letras, números, espacios, punto, &, o guion.',
+      mensaje:
+        'Debe tener de 3 a 60 caracteres y usar letras, números, espacios, punto, &, o guion.',
     });
   }
 
@@ -130,7 +116,10 @@ export function validarBeneficiario(cuerpo: unknown): ResultadoValidacion {
       ? codigoBancoValor
       : null;
   if (codigoBanco === null) {
-    errores.push({ campo: 'codigoBanco', mensaje: 'Debe corresponder a una entidad del catálogo.' });
+    errores.push({
+      campo: 'codigoBanco',
+      mensaje: 'Debe corresponder a una entidad del catálogo.',
+    });
   }
 
   const tipoCuenta = esTipoCuenta(objeto['tipoCuenta']) ? objeto['tipoCuenta'] : null;
@@ -143,7 +132,10 @@ export function validarBeneficiario(cuerpo: unknown): ResultadoValidacion {
     codigoBanco !== null &&
     !(CATALOGO_TIPOS_CUENTA.get(codigoBanco) ?? []).includes(tipoCuenta)
   ) {
-    errores.push({ campo: 'tipoCuenta', mensaje: 'El tipo de cuenta no está permitido para el banco.' });
+    errores.push({
+      campo: 'tipoCuenta',
+      mensaje: 'El tipo de cuenta no está permitido para el banco.',
+    });
   }
 
   const numeroCuentaValor = objeto['numeroCuenta'];
@@ -167,7 +159,10 @@ export function validarBeneficiario(cuerpo: unknown): ResultadoValidacion {
   const correoNotificacion =
     typeof correoValor === 'string' && CORREO_RAZONABLE.test(correoValor) ? correoValor : null;
   if (correoNotificacion === null) {
-    errores.push({ campo: 'correoNotificacion', mensaje: 'Debe ser un correo electrónico válido y sin espacios.' });
+    errores.push({
+      campo: 'correoNotificacion',
+      mensaje: 'Debe ser un correo electrónico válido y sin espacios.',
+    });
   }
 
   const claveValor = objeto['claveDinamica'];
@@ -206,9 +201,10 @@ export function validarBeneficiario(cuerpo: unknown): ResultadoValidacion {
   };
 }
 
-function validarClaveIdempotencia(
-  cabeceras: Readonly<Record<string, string | undefined>>,
-): { readonly clave: string | null; readonly error: RespuestaSimulada | null } {
+function validarClaveIdempotencia(cabeceras: Readonly<Record<string, string | undefined>>): {
+  readonly clave: string | null;
+  readonly error: RespuestaSimulada | null;
+} {
   const clave = obtenerCabecera(cabeceras, 'Idempotency-Key');
   if (clave === null) {
     return {
