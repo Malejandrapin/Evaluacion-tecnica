@@ -1,0 +1,14 @@
+<div class="estado-carga" aria-busy="true">
+  <p class="estado-carga__texto">
+    Consultando movimientos… Espere mientras termina la consulta. La consulta aún no está completa y no hay datos disponibles.
+  </p>
+  <div class="esqueleto" aria-hidden="true">
+    @for (fila of filas; track fila) {
+      <div class="esqueleto__fila">
+        @for (columna of columnas; track columna) {
+          <span class="esqueleto__celda"></span>
+        }
+      </div>
+    }
+  </div>
+</div>

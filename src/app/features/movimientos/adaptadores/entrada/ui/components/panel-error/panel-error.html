@@ -1,0 +1,16 @@
+<app-alerta variante="error">
+  <span alertaTitulo>{{ mensaje().titulo }}</span>
+  <p class="panel-error__texto">{{ mensaje().explicacion }}</p>
+  <p class="panel-error__texto">{{ mensaje().accion }}</p>
+  @if (esperando()) {
+    <p class="panel-error__texto">Podrá reintentar en {{ segundosRestantes() }} segundos.</p>
+  }
+  @if (muestraPortal()) {
+    <a class="panel-error__enlace" [href]="portalUrl">Volver al portal</a>
+  }
+  @if (mensaje().permiteReintento) {
+    <button type="button" class="btn panel-error__reintentar" [disabled]="esperando()" (click)="reintentar.emit()">
+      Reintentar
+    </button>
+  }
+</app-alerta>

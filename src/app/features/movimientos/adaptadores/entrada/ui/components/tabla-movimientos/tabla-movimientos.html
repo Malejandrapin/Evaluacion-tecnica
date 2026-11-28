@@ -1,0 +1,48 @@
+@if (siguienteCursor() !== null) {
+  <app-alerta variante="advertencia">
+    Se muestran {{ movimientos().length }} de aproximadamente {{ totalAproximado() }} movimientos.
+    La lista está incompleta.
+  </app-alerta>
+}
+<div class="tabla-movimientos">
+  <table class="tabla-movimientos__tabla">
+    <caption>
+      Movimientos de la cuenta corriente terminada en 4471@if (rango()) {, {{ rango() }}}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Fecha</th>
+        <th scope="col">Descripción</th>
+        <th scope="col">Referencia</th>
+        <th scope="col">Naturaleza</th>
+        <th scope="col">Valor (<abbr title="pesos colombianos">COP</abbr>)</th>
+        <th scope="col">Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of movimientos(); track m.id) {
+        <tr>
+          <td>{{ fecha(m.fecha) }}</td>
+          <td>{{ m.descripcion }}</td>
+          <td>{{ m.referencia }}</td>
+          <td>
+            @if (m.naturaleza === 'CREDITO') {
+              <app-etiqueta texto="Crédito (suma)" simbolo="+" tono="positiva" />
+            } @else {
+              <app-etiqueta texto="Débito (resta)" simbolo="−" tono="negativa" />
+            }
+          </td>
+          <td class="tabla-movimientos__valor">{{ monto(m.valor) }}</td>
+          <td>
+            @if (m.estado === 'APLICADO') {
+              <app-etiqueta texto="Aplicado" simbolo="✓" tono="neutra" />
+            } @else {
+              <app-etiqueta texto="Reversado" simbolo="↺" tono="neutra" />
+              <span class="tabla-movimientos__aclaracion">no afecta el saldo</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

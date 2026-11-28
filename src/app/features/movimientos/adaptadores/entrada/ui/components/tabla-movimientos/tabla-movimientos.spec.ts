@@ -1,0 +1,77 @@
+import { TestBed } from '@angular/core/testing';
+import {
+  MOVIMIENTOS_EJEMPLO,
+  crearMovimientos,
+} from '../../../../../../../../testing/fixtures/movimientos.fixture';
+import type { Movimiento } from '../../../../../domain/movimiento';
+import { TablaMovimientos } from './tabla-movimientos';
+
+describe('TablaMovimientos', () => {
+  function crear(
+    movimientos: readonly Movimiento[],
+    extra: { siguienteCursor?: string | null; total?: number } = {},
+  ) {
+    const fixture = TestBed.createComponent(TablaMovimientos);
+    fixture.componentRef.setInput('movimientos', movimientos);
+    fixture.componentRef.setInput('totalAproximado', extra.total ?? movimientos.length);
+    fixture.componentRef.setInput('siguienteCursor', extra.siguienteCursor ?? null);
+    fixture.componentRef.setInput('rango', 'Del 1 al 20 de noviembre de 2026');
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('tiene table con caption y seis th scope=col', () => {
+    const { el } = crear(MOVIMIENTOS_EJEMPLO);
+    expect(el.querySelector('table > caption')?.textContent).toContain(
+      'cuenta corriente terminada en 4471',
+    );
+    const ths = el.querySelectorAll('thead th[scope="col"]');
+    expect(ths.length).toBe(6);
+    expect(el.querySelector('thead th abbr[title="pesos colombianos"]')?.textContent).toBe('COP');
+  });
+
+  it('muestra una fila por movimiento con sus datos', () => {
+    const { el } = crear(MOVIMIENTOS_EJEMPLO);
+    const filas = el.querySelectorAll('tbody tr');
+    expect(filas.length).toBe(5);
+    const primera = filas[0].textContent ?? '';
+    expect(primera).toContain('RECAUDO PSE');
+    expect(primera).toContain('RC-448120');
+    expect(primera).toContain('Crédito (suma)');
+    expect(primera).toContain('COP 1.870.000,00');
+    expect(primera).toContain('Aplicado');
+    expect(primera).not.toContain('no afecta el saldo');
+    expect(filas[1].textContent).toContain('Débito (resta)');
+    expect(filas[2].textContent).toContain('Reversado');
+    expect(filas[2].textContent).toContain('no afecta el saldo');
+  });
+
+  it('renderiza la descripción como texto literal', () => {
+    const { el } = crear(MOVIMIENTOS_EJEMPLO);
+    expect(el.textContent).toContain('RECAUDO OFICINA FACT 8812 <ORION & CIA>');
+    expect(el.querySelector('orion')).toBeNull();
+  });
+
+  it('renderiza 100 filas con crearMovimientos(100)', () => {
+    const { el } = crear(crearMovimientos(100));
+    expect(el.querySelectorAll('tbody tr').length).toBe(100);
+  });
+
+  it('muestra el texto de completitud solo si hay siguienteCursor', () => {
+    const sin = crear(crearMovimientos(3), { total: 3 }).el.textContent ?? '';
+    expect(sin).not.toContain('aproximadamente');
+    const con = crear(crearMovimientos(3), { siguienteCursor: 'abc', total: 250 }).el
+      .textContent;
+    expect(con).toContain('Se muestran 3 de aproximadamente 250 movimientos');
+    expect(con).toContain('incompleta');
+  });
+
+  it('conserva la fila de DOM por id al reemplazar la lista', () => {
+    const lista = crearMovimientos(3);
+    const { fixture, el } = crear(lista);
+    const antes = el.querySelector('tbody tr');
+    fixture.componentRef.setInput('movimientos', [lista[0], ...crearMovimientos(5).slice(3)]);
+    fixture.detectChanges();
+    expect(el.querySelector('tbody tr')).toBe(antes);
+  });
+});

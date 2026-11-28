@@ -1,0 +1,10 @@
+<header class="cabecera-cuenta">
+  <h1 class="cabecera-cuenta__titulo">Movimientos de la cuenta</h1>
+  <p class="cabecera-cuenta__cuenta">
+    <span aria-hidden="true">{{ mascara }}</span>
+    <span class="visually-hidden">cuenta corriente terminada en {{ ultimosDigitos }}</span>
+    <span class="cabecera-cuenta__titular">{{ titular }}</span>
+    <span class="cabecera-cuenta__moneda">COP</span>
+  </p>
+  <p class="cabecera-cuenta__rango">{{ rango() }}</p>
+</header>
